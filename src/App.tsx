@@ -1,0 +1,252 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MetronomeEngine } from './audio/MetronomeEngine';
+import { BeatIndicators } from './components/BeatIndicators';
+import { BottomBar } from './components/BottomBar';
+import { ControlPanel } from './components/ControlPanel';
+import {
+  BpmSheet,
+  SettingsSheet,
+  SubdivisionSheet,
+  TimeSignatureSheet,
+} from './components/Sheets';
+import { TopBar } from './components/TopBar';
+import { usePersistentSettings } from './hooks/usePersistentSettings';
+import { useWakeLock } from './hooks/useWakeLock';
+import {
+  cycleAccent,
+  MAX_BPM,
+  MIN_BPM,
+  normalizeAccents,
+  type BeatUnit,
+  type SoundProfile,
+  type Subdivision,
+} from './types/metronome';
+
+type ActiveSheet = 'none' | 'bpm' | 'timeSignature' | 'subdivision' | 'settings';
+
+export default function App() {
+  const [settings, setSettings] = usePersistentSettings();
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [activeBeat, setActiveBeat] = useState<number | null>(null);
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
+
+  const engineRef = useRef<MetronomeEngine | null>(null);
+  const tapTimesRef = useRef<number[]>([]);
+
+  // Keep screen awake whenever metronome is playing
+  useWakeLock(isPlaying);
+
+  // Initialize Web Audio engine once
+  useEffect(() => {
+    const engine = new MetronomeEngine(settings, (tick) => {
+      setActiveBeat(tick.beatIndex);
+    });
+    engineRef.current = engine;
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Push setting updates live to the engine without interrupting playback
+  useEffect(() => {
+    engineRef.current?.updateConfig(settings);
+  }, [settings]);
+
+  const togglePlay = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    setIsPlaying((prev) => {
+      if (prev) {
+        engine.stop();
+        setActiveBeat(null);
+        return false;
+      }
+      engine.start();
+      return true;
+    });
+  }, []);
+
+  // Spacebar shortcut on desktop / external keyboards
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || activeSheet !== 'none') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'BUTTON' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      togglePlay();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeSheet, togglePlay]);
+
+  const setBpm = useCallback(
+    (nextBpm: number) => {
+      const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(nextBpm)));
+      setSettings((prev) => (prev.bpm === clamped ? prev : { ...prev, bpm: clamped }));
+    },
+    [setSettings],
+  );
+
+  const adjustBpm = useCallback(
+    (delta: number) => {
+      setSettings((prev) => {
+        const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, prev.bpm + delta));
+        return prev.bpm === clamped ? prev : { ...prev, bpm: clamped };
+      });
+    },
+    [setSettings],
+  );
+
+  const handleTapTempo = useCallback(() => {
+    const now = performance.now();
+    const history = tapTimesRef.current;
+
+    if (history.length > 0 && now - history[history.length - 1] > 2000) {
+      tapTimesRef.current = [now];
+      return;
+    }
+
+    const updated = [...history, now].slice(-5); // keep up to 5 taps -> 4 intervals
+    tapTimesRef.current = updated;
+
+    if (updated.length >= 2) {
+      let totalInterval = 0;
+      for (let i = 1; i < updated.length; i++) {
+        totalInterval += updated[i] - updated[i - 1];
+      }
+      const avgMs = totalInterval / (updated.length - 1);
+      if (avgMs > 0) {
+        const detectedBpm = Math.round(60000 / avgMs);
+        setBpm(detectedBpm);
+      }
+    }
+  }, [setBpm]);
+
+  const handleCycleAccent = useCallback(
+    (index: number) => {
+      setSettings((prev) => {
+        const nextAccents = [...prev.accents];
+        nextAccents[index] = cycleAccent(nextAccents[index] ?? 'normal');
+        return { ...prev, accents: nextAccents };
+      });
+    },
+    [setSettings],
+  );
+
+  const handleVolumeChange = useCallback(
+    (volume: number) => {
+      setSettings((prev) => ({
+        ...prev,
+        volume,
+        muted: volume > 0 ? false : prev.muted,
+      }));
+    },
+    [setSettings],
+  );
+
+  const handleToggleMute = useCallback(() => {
+    setSettings((prev) => ({ ...prev, muted: !prev.muted }));
+  }, [setSettings]);
+
+  const handleTimeSignatureChange = useCallback(
+    (beatsPerBar: number, beatUnit: BeatUnit) => {
+      setSettings((prev) => ({
+        ...prev,
+        beatsPerBar,
+        beatUnit,
+        accents: normalizeAccents(beatsPerBar, prev.accents),
+      }));
+    },
+    [setSettings],
+  );
+
+  const handleSubdivisionChange = useCallback(
+    (subdivision: Subdivision) => {
+      setSettings((prev) => ({ ...prev, subdivision }));
+    },
+    [setSettings],
+  );
+
+  const handleSelectSound = useCallback(
+    (soundProfile: SoundProfile) => {
+      setSettings((prev) => ({ ...prev, soundProfile }));
+      engineRef.current?.previewSound(soundProfile);
+    },
+    [setSettings],
+  );
+
+  return (
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#1b1b1b]">
+      <TopBar
+        volume={settings.volume}
+        muted={settings.muted}
+        onVolumeChange={handleVolumeChange}
+        onToggleMute={handleToggleMute}
+        onOpenSettings={() => setActiveSheet('settings')}
+      />
+
+      <BeatIndicators
+        accents={settings.accents}
+        activeBeat={activeBeat}
+        isPlaying={isPlaying}
+        onCycleAccent={handleCycleAccent}
+      />
+
+      <ControlPanel
+        bpm={settings.bpm}
+        isPlaying={isPlaying}
+        onAdjustBpm={adjustBpm}
+        onOpenBpmSheet={() => setActiveSheet('bpm')}
+        onTapTempo={handleTapTempo}
+        onTogglePlay={togglePlay}
+      />
+
+      <BottomBar
+        beatsPerBar={settings.beatsPerBar}
+        beatUnit={settings.beatUnit}
+        subdivision={settings.subdivision}
+        onOpenTimeSignature={() => setActiveSheet('timeSignature')}
+        onOpenSubdivision={() => setActiveSheet('subdivision')}
+      />
+
+      <BpmSheet
+        open={activeSheet === 'bpm'}
+        bpm={settings.bpm}
+        onChangeBpm={setBpm}
+        onClose={() => setActiveSheet('none')}
+      />
+
+      <TimeSignatureSheet
+        open={activeSheet === 'timeSignature'}
+        beatsPerBar={settings.beatsPerBar}
+        beatUnit={settings.beatUnit}
+        onChangeTimeSignature={handleTimeSignatureChange}
+        onClose={() => setActiveSheet('none')}
+      />
+
+      <SubdivisionSheet
+        open={activeSheet === 'subdivision'}
+        subdivision={settings.subdivision}
+        onChangeSubdivision={handleSubdivisionChange}
+        onClose={() => setActiveSheet('none')}
+      />
+
+      <SettingsSheet
+        open={activeSheet === 'settings'}
+        soundProfile={settings.soundProfile}
+        onSelectSound={handleSelectSound}
+        onClose={() => setActiveSheet('none')}
+      />
+    </div>
+  );
+}
