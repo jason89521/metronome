@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1] - 2026-12-12
+
+### 修復
+- 同步 `pnpm-lock.yaml` 與 `packageManager` 欄位設定，修正 GitHub Pages 自動部署流程的 `--frozen-lockfile` 驗證錯誤。
+
 ## [0.1.0] - 2026-12-12
 
 ### 新增
