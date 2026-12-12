@@ -57,10 +57,10 @@ export function ControlPanel({
   };
 
   return (
-    <section className="relative bg-[#303030] px-3 pt-3 pb-0">
+    <section className="relative bg-[#303030] px-2 pt-2 pb-0">
       {/* Main rounded panel card matching reference screenshot */}
-      <div className="relative mx-auto max-w-lg rounded-xl border border-[#525252] bg-[#303030] px-5 pt-6 pb-8">
-        <div className="grid grid-cols-[1fr_auto] items-center gap-4">
+      <div className="relative w-full rounded-xl border border-[#525252] bg-[#303030] px-5 pt-6 pb-8 sm:px-8 sm:pt-8 sm:pb-10">
+        <div className="grid grid-cols-[1fr_auto] items-center gap-4 sm:grid-cols-2">
           {/* Left column: BPM readout + divider + - / + buttons */}
           <div className="flex flex-col items-center">
             <button
@@ -78,9 +78,9 @@ export function ControlPanel({
               <span className="text-xs font-medium tracking-widest text-[#9e9e9e]">BPM</span>
             </button>
 
-            <div className="my-4 h-px w-full max-w-[200px] bg-[#4c4c4c]" />
+            <div className="my-4 h-px w-full max-w-[200px] bg-[#4c4c4c] sm:max-w-[280px]" />
 
-            <div className="flex w-full max-w-[200px] items-center justify-around">
+            <div className="flex w-full max-w-[200px] items-center justify-around sm:max-w-[280px]">
               <button
                 type="button"
                 disabled={bpm <= MIN_BPM}
@@ -128,19 +128,19 @@ export function ControlPanel({
           </div>
 
           {/* Right column: Concentric Tap Tempo button */}
-          <div className="flex flex-col items-center pr-1 pb-6">
+          <div className="flex flex-col items-center pr-1 pb-6 sm:pr-10">
             <button
               type="button"
               onClick={handleTap}
               aria-label="Tap Tempo 敲擊測速"
-              className={`relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full border transition-all duration-100 active:scale-95 ${
+              className={`relative flex h-28 w-28 items-center justify-center rounded-full border transition-all duration-100 active:scale-95 sm:h-36 sm:w-36 ${
                 tapPulse
                   ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 shadow-[0_0_24px_rgba(166,255,26,0.3)]'
                   : 'border-[#5a5a5a] bg-[#333333] hover:border-[#787878]'
               }`}
             >
               <span
-                className={`flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full border transition-colors ${
+                className={`flex h-16 w-16 items-center justify-center rounded-full border transition-colors sm:h-22 sm:w-22 ${
                   tapPulse ? 'border-[#a6ff1a]' : 'border-[#646464]'
                 }`}
               >
@@ -171,7 +171,7 @@ export function ControlPanel({
           type="button"
           onClick={onTogglePlay}
           aria-label={isPlaying ? '暫停節拍器' : '開始播放節拍器'}
-          className={`absolute right-4 -bottom-11 z-20 flex h-24 w-24 items-center justify-center rounded-full border shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-all active:scale-95 ${
+          className={`absolute right-4 -bottom-11 z-20 flex h-24 w-24 items-center justify-center rounded-full border shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-all active:scale-95 sm:right-6 sm:-bottom-12 sm:h-28 sm:w-28 ${
             isPlaying
               ? 'border-[#a6ff1a] bg-[#2a2f22] text-[#a6ff1a]'
               : 'border-[#636363] bg-[#363636] text-[#d6d6d6] hover:border-[#858585] hover:text-white'

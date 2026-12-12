@@ -17,8 +17,8 @@ export function BottomBar({
   onOpenSubdivision,
 }: BottomBarProps) {
   return (
-    <footer className="bg-[#303030] px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1.1rem)]">
-      <div className="mx-auto grid max-w-lg grid-cols-3 items-center">
+    <footer className="bg-[#303030] px-2 pt-3 pb-[max(env(safe-area-inset-bottom),1.1rem)]">
+      <div className="grid w-full grid-cols-3 items-center">
         {/* Time Signature */}
         <div className="flex justify-center">
           <button
