@@ -198,7 +198,7 @@ export function PresetsSheet({
             <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-7 text-center">
               <p className="text-sm text-[#bdbdbd]">尚未儲存任何預設</p>
               <p className="mt-1 text-xs leading-relaxed text-[#828282]">
-                將目前的 BPM、拍號、重音、切分、音色與練習模式命名儲存後，即可隨時一鍵切換。
+                將目前的 BPM、拍號、重音、切分、音色、練習模式與計時設定命名儲存後，即可隨時一鍵切換。
               </p>
             </div>
           ) : (
@@ -311,6 +311,25 @@ export function PresetsSheet({
                             <span className="text-[#a6ff1a]">
                               靜音 {preset.settings.trainer.mute.playBars}:
                               {preset.settings.trainer.mute.muteBars}
+                            </span>
+                          </>
+                        )}
+                        {preset.settings.timer.mode === 'bars' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#a6ff1a]">
+                              計時 {preset.settings.timer.bars}小節
+                            </span>
+                          </>
+                        )}
+                        {preset.settings.timer.mode === 'time' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#a6ff1a]">
+                              計時{' '}
+                              {preset.settings.timer.minutes === 0
+                                ? `${preset.settings.timer.seconds}s`
+                                : `${preset.settings.timer.minutes}:${String(preset.settings.timer.seconds).padStart(2, '0')}`}
                             </span>
                           </>
                         )}

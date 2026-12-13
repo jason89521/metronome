@@ -1,4 +1,4 @@
-import type { TrainerStatus } from '../audio/MetronomeEngine';
+import type { TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
 import type { BeatAccent } from '../types/metronome';
 
 interface BeatIndicatorsProps {
@@ -6,6 +6,8 @@ interface BeatIndicatorsProps {
   activeBeat: number | null;
   isPlaying: boolean;
   trainerStatus: TrainerStatus;
+  timerStatus: TimerStatus;
+  timerCompleted: boolean;
   onCycleAccent: (index: number) => void;
 }
 
@@ -23,40 +25,77 @@ function formatCountdownText(seconds?: number): string {
   return `${m} 分 ${String(s).padStart(2, '0')} 秒`;
 }
 
-function getTrainerBanner(status: TrainerStatus): { text: string; accent: boolean } | null {
+function formatCountdownCompact(seconds?: number): string {
+  const sec = Math.max(0, seconds ?? 0);
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function getTimerBanner(status: TimerStatus, compact: boolean): string | null {
+  if (status.mode === 'bars') {
+    return compact
+      ? `計時 ${status.currentBar ?? 1}/${status.totalBars ?? 1} 小節`
+      : `計時 · 第 ${status.currentBar ?? 1} / ${status.totalBars ?? 1} 小節`;
+  }
+  if (status.mode === 'time') {
+    return compact
+      ? `計時 剩 ${formatCountdownCompact(status.remainingSeconds)}`
+      : `計時 · 剩 ${formatCountdownText(status.remainingSeconds)}`;
+  }
+  return null;
+}
+
+function getTrainerBanner(
+  status: TrainerStatus,
+  compact: boolean,
+): { text: string; accent: boolean } | null {
   switch (status.phase) {
     case 'tempo-practice':
       return {
-        text: `自動加速 · 剩 ${formatCountdownText(status.remainingSeconds)}${
-          status.nextBpm ? ` → ${status.nextBpm} BPM` : ''
-        }`,
+        text: compact
+          ? `加速 剩 ${formatCountdownCompact(status.remainingSeconds)}`
+          : `自動加速 · 剩 ${formatCountdownText(status.remainingSeconds)}${
+              status.nextBpm ? ` → ${status.nextBpm} BPM` : ''
+            }`,
         accent: false,
       };
     case 'tempo-rest':
       return {
-        text: `休息中 · 剩 ${formatCountdownText(status.remainingSeconds)}${
-          status.nextBpm ? ` → ${status.nextBpm} BPM` : ''
-        }`,
+        text: compact
+          ? `休息 剩 ${formatCountdownCompact(status.remainingSeconds)}`
+          : `休息中 · 剩 ${formatCountdownText(status.remainingSeconds)}${
+              status.nextBpm ? ` → ${status.nextBpm} BPM` : ''
+            }`,
         accent: true,
       };
     case 'tempo-countin':
       return {
-        text: `預備拍 · ${status.nextBpm ?? ''} BPM`,
+        text: compact
+          ? `預備拍 ${status.nextBpm ?? ''}`
+          : `預備拍 · ${status.nextBpm ?? ''} BPM`,
         accent: true,
       };
     case 'tempo-done':
       return {
-        text: `已達目標速度${status.targetBpm ? ` · ${status.targetBpm} BPM` : ''}`,
+        text: compact
+          ? `已達 ${status.targetBpm ?? ''} BPM`
+          : `已達目標速度${status.targetBpm ? ` · ${status.targetBpm} BPM` : ''}`,
         accent: false,
       };
     case 'mute-play':
       return {
-        text: `發聲小節 · 第 ${status.currentBar ?? 1} / ${status.totalBars ?? 1} 小節`,
+        text: compact
+          ? `發聲 ${status.currentBar ?? 1}/${status.totalBars ?? 1}`
+          : `發聲小節 · 第 ${status.currentBar ?? 1} / ${status.totalBars ?? 1} 小節`,
         accent: false,
       };
     case 'mute-silent':
       return {
-        text: `靜音小節 · 第 ${status.currentBar ?? 1} / ${status.totalBars ?? 1} 小節`,
+        text: compact
+          ? `靜音 ${status.currentBar ?? 1}/${status.totalBars ?? 1}`
+          : `靜音小節 · 第 ${status.currentBar ?? 1} / ${status.totalBars ?? 1} 小節`,
         accent: true,
       };
     default:
@@ -69,6 +108,8 @@ export function BeatIndicators({
   activeBeat,
   isPlaying,
   trainerStatus,
+  timerStatus,
+  timerCompleted,
   onCycleAccent,
 }: BeatIndicatorsProps) {
   const count = accents.length;
@@ -91,7 +132,27 @@ export function BeatIndicators({
       ? { gridTemplateColumns: `repeat(${count}, minmax(0, auto))` }
       : undefined;
 
-  const trainerBanner = isPlaying ? getTrainerBanner(trainerStatus) : null;
+  const hasTrainer = isPlaying && trainerStatus.phase !== 'off';
+  const hasTimer = isPlaying && timerStatus.mode !== 'off';
+  const bothActive = hasTrainer && hasTimer;
+
+  let statusBanner: { text: string; accent: boolean } | null = null;
+  if (isPlaying) {
+    const trainerPart = getTrainerBanner(trainerStatus, bothActive);
+    const timerPart = getTimerBanner(timerStatus, bothActive);
+    if (trainerPart && timerPart) {
+      statusBanner = {
+        text: `${trainerPart.text} · ${timerPart}`,
+        accent: trainerPart.accent,
+      };
+    } else if (trainerPart) {
+      statusBanner = trainerPart;
+    } else if (timerPart) {
+      statusBanner = { text: timerPart, accent: false };
+    }
+  } else if (timerCompleted) {
+    statusBanner = { text: '計時結束', accent: true };
+  }
 
   return (
     <section
@@ -156,16 +217,16 @@ export function BeatIndicators({
         })}
       </div>
 
-      {trainerBanner ? (
+      {statusBanner ? (
         <p
           aria-live="polite"
-          className={`mt-5 rounded-full border px-3 py-1 text-xs font-medium tabular-nums tracking-wide sm:mt-8 ${
-            trainerBanner.accent
+          className={`mt-5 max-w-full truncate rounded-full border px-3 py-1 text-xs font-medium tabular-nums tracking-wide sm:mt-8 ${
+            statusBanner.accent
               ? 'border-[#a6ff1a]/50 bg-[#a6ff1a]/12 text-[#a6ff1a]'
               : 'border-[#3d3d3d] bg-[#242424] text-[#bdbdbd]'
           }`}
         >
-          {trainerBanner.text}
+          {statusBanner.text}
         </p>
       ) : (
         <p className="mt-5 text-xs tracking-wide text-[#6e6e6e] sm:mt-8">

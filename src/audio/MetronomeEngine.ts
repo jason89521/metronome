@@ -1,9 +1,13 @@
 import {
+  cloneTimerSettings,
   cloneTrainerSettings,
+  getTimerTotalSeconds,
   MAX_BPM,
   type BeatAccent,
   type SoundProfile,
   type Subdivision,
+  type TimerMode,
+  type TimerSettings,
   type TrainerSettings,
 } from '../types/metronome';
 
@@ -16,6 +20,14 @@ export interface EngineConfig {
   muted: boolean;
   soundProfile: SoundProfile;
   trainer: TrainerSettings;
+  timer: TimerSettings;
+}
+
+export interface TimerStatus {
+  mode: TimerMode;
+  remainingSeconds?: number;
+  currentBar?: number;
+  totalBars?: number;
 }
 
 export type TrainerPhase =
@@ -45,6 +57,8 @@ export interface EngineCallbacks {
   onTick: (event: BeatTickEvent) => void;
   onBpmChange?: (bpm: number) => void;
   onTrainerStatus?: (status: TrainerStatus) => void;
+  onTimerStatus?: (status: TimerStatus) => void;
+  onTimerComplete?: () => void;
 }
 
 interface ScheduledVisualEvent {
@@ -58,6 +72,10 @@ interface ScheduledVisualEvent {
   targetBpm?: number;
   currentBar?: number;
   totalBars?: number;
+  timerMode: TimerMode;
+  timerEndTime?: number;
+  timerCurrentBar?: number;
+  timerTotalBars?: number;
 }
 
 interface ActiveUiPhase {
@@ -65,6 +83,13 @@ interface ActiveUiPhase {
   phaseEndTime?: number;
   nextBpm?: number;
   targetBpm?: number;
+  currentBar?: number;
+  totalBars?: number;
+}
+
+interface ActiveUiTimer {
+  mode: TimerMode;
+  endTime?: number;
   currentBar?: number;
   totalBars?: number;
 }
@@ -79,6 +104,16 @@ function areStatusesEqual(a: TrainerStatus | null, b: TrainerStatus): boolean {
     a.remainingSeconds === b.remainingSeconds &&
     a.nextBpm === b.nextBpm &&
     a.targetBpm === b.targetBpm &&
+    a.currentBar === b.currentBar &&
+    a.totalBars === b.totalBars
+  );
+}
+
+function areTimerStatusesEqual(a: TimerStatus | null, b: TimerStatus): boolean {
+  if (!a) return false;
+  return (
+    a.mode === b.mode &&
+    a.remainingSeconds === b.remainingSeconds &&
     a.currentBar === b.currentBar &&
     a.totalBars === b.totalBars
   );
@@ -111,15 +146,24 @@ export class MetronomeEngine {
   private mutePhase: 'play' | 'silent' = 'play';
   private muteBarIndex = 0;
 
+  // Timer runtime state
+  private timerBarsCompleted = 0;
+  private timerStartTime = 0;
+  private timerEndTime = 0;
+  private timerStopAtTime: number | null = null;
+
   // UI phase state for live countdowns without jitter
   private uiPhase: ActiveUiPhase = { phase: 'off' };
   private lastEmittedStatus: TrainerStatus | null = null;
+  private uiTimer: ActiveUiTimer = { mode: 'off' };
+  private lastEmittedTimerStatus: TimerStatus | null = null;
 
   constructor(config: EngineConfig, callbacks: EngineCallbacks) {
     this.config = {
       ...config,
       accents: [...config.accents],
       trainer: cloneTrainerSettings(config.trainer),
+      timer: cloneTimerSettings(config.timer),
     };
     this.lastExternalBpm = config.bpm;
     this.callbacks = callbacks;
@@ -129,6 +173,7 @@ export class MetronomeEngine {
     const prevBeats = this.config.beatsPerBar;
     const prevSub = this.config.subdivision;
     const prevMode = this.config.trainer.mode;
+    const prevTimerMode = this.config.timer.mode;
 
     // Preserve engine's internal BPM bump during the lookahead window unless user changed BPM externally
     const bpmChangedExternally = next.bpm !== this.lastExternalBpm;
@@ -140,6 +185,7 @@ export class MetronomeEngine {
       bpm: effectiveBpm,
       accents: [...next.accents],
       trainer: cloneTrainerSettings(next.trainer),
+      timer: cloneTimerSettings(next.timer),
     };
 
     if (this.currentBeat >= next.beatsPerBar || prevBeats !== next.beatsPerBar) {
@@ -152,6 +198,50 @@ export class MetronomeEngine {
     if (!this.isPlaying || !this.ctx) return;
 
     const now = this.ctx.currentTime;
+
+    // Handle live timer config changes without interrupting playback
+    if (prevTimerMode !== next.timer.mode) {
+      this.timerStopAtTime = null;
+      this.initTimerState(now);
+      if (
+        next.timer.mode === 'time' &&
+        next.trainer.mode === 'tempo' &&
+        this.tempoPhase === 'rest' &&
+        this.timerEndTime <= this.tempoCountInStartTime + 0.001
+      ) {
+        this.timerStopAtTime = Math.max(now, this.timerEndTime);
+      }
+      this.emitTimerStatus(this.buildTimerStatus(now));
+    } else if (next.timer.mode === 'time') {
+      this.timerEndTime = this.timerStartTime + getTimerTotalSeconds(next.timer);
+      this.uiTimer = {
+        mode: 'time',
+        endTime: this.timerEndTime,
+      };
+      if (next.trainer.mode === 'tempo' && this.tempoPhase === 'rest') {
+        if (this.timerEndTime <= this.tempoCountInStartTime + 0.001) {
+          this.timerStopAtTime = Math.max(now, this.timerEndTime);
+        } else {
+          this.timerStopAtTime = null;
+        }
+      } else if (
+        this.timerStopAtTime !== null &&
+        this.timerEndTime > this.timerStopAtTime + 0.001
+      ) {
+        this.timerStopAtTime = null;
+      }
+      this.emitTimerStatus(this.buildTimerStatus(now));
+    } else if (next.timer.mode === 'bars') {
+      this.uiTimer = {
+        mode: 'bars',
+        currentBar: Math.min(this.timerBarsCompleted + 1, next.timer.bars),
+        totalBars: next.timer.bars,
+      };
+      if (this.timerStopAtTime !== null && this.timerBarsCompleted < next.timer.bars) {
+        this.timerStopAtTime = null;
+      }
+      this.emitTimerStatus(this.buildTimerStatus(now));
+    }
 
     if (prevMode !== next.trainer.mode) {
       // If we were waiting in a long silent rest, pull scheduling back immediately
@@ -239,6 +329,30 @@ export class MetronomeEngine {
     }
   }
 
+  private initTimerState(startTime: number): void {
+    this.timerBarsCompleted = 0;
+    this.timerStartTime = startTime;
+    this.timerStopAtTime = null;
+
+    if (this.config.timer.mode === 'time') {
+      this.timerEndTime = startTime + getTimerTotalSeconds(this.config.timer);
+      this.uiTimer = {
+        mode: 'time',
+        endTime: this.timerEndTime,
+      };
+    } else if (this.config.timer.mode === 'bars') {
+      this.timerEndTime = 0;
+      this.uiTimer = {
+        mode: 'bars',
+        currentBar: 1,
+        totalBars: this.config.timer.bars,
+      };
+    } else {
+      this.timerEndTime = 0;
+      this.uiTimer = { mode: 'off' };
+    }
+  }
+
   private ensureContext(): AudioContext {
     if (!this.ctx) {
       const AudioCtx =
@@ -271,10 +385,13 @@ export class MetronomeEngine {
     this.currentSubBeat = 0;
     this.visualQueue = [];
     this.lastEmittedStatus = null;
+    this.lastEmittedTimerStatus = null;
     this.nextNoteTime = ctx.currentTime + 0.04;
 
     this.initTrainerState(this.nextNoteTime);
+    this.initTimerState(this.nextNoteTime);
     this.emitTrainerStatus(this.buildStatusFromUiPhase(ctx.currentTime));
+    this.emitTimerStatus(this.buildTimerStatus(ctx.currentTime));
 
     this.scheduler();
     this.timerId = window.setInterval(() => this.scheduler(), LOOKAHEAD_MS);
@@ -294,9 +411,19 @@ export class MetronomeEngine {
     }
     this.visualQueue = [];
     this.pendingBpmChange = null;
+    this.timerStopAtTime = null;
     this.uiPhase = { phase: 'off' };
     this.lastEmittedStatus = null;
+    this.uiTimer = { mode: 'off' };
+    this.lastEmittedTimerStatus = null;
     this.callbacks.onTrainerStatus?.({ phase: 'off' });
+    this.callbacks.onTimerStatus?.({ mode: 'off' });
+  }
+
+  private completeTimer(): void {
+    if (!this.isPlaying) return;
+    this.stop();
+    this.callbacks.onTimerComplete?.();
   }
 
   public previewSound(profile: SoundProfile): void {
@@ -315,7 +442,17 @@ export class MetronomeEngine {
 
   private scheduler(): void {
     if (!this.ctx || !this.isPlaying) return;
+
+    if (this.timerStopAtTime !== null) {
+      if (this.ctx.currentTime >= this.timerStopAtTime) {
+        this.completeTimer();
+      }
+      return;
+    }
+
     while (this.nextNoteTime < this.ctx.currentTime + SCHEDULE_AHEAD_SEC) {
+      if (this.timerStopAtTime !== null) break;
+
       if (this.config.trainer.mode === 'tempo' && this.tempoPhase === 'rest') {
         // Silent rest window finished; begin 1-bar count-in at the new BPM
         this.tempoPhase = 'countin';
@@ -348,6 +485,21 @@ export class MetronomeEngine {
   }
 
   private onBarBoundary(): void {
+    // Check timer completion at bar boundary first
+    if (this.config.timer.mode === 'bars') {
+      this.timerBarsCompleted += 1;
+      if (this.timerBarsCompleted >= this.config.timer.bars) {
+        this.timerStopAtTime = this.nextNoteTime;
+        return;
+      }
+    } else if (
+      this.config.timer.mode === 'time' &&
+      this.nextNoteTime >= this.timerEndTime - 0.001
+    ) {
+      this.timerStopAtTime = this.nextNoteTime;
+      return;
+    }
+
     const mode = this.config.trainer.mode;
 
     if (mode === 'mute') {
@@ -419,6 +571,14 @@ export class MetronomeEngine {
         this.tempoPhase = 'rest';
         this.nextNoteTime = this.tempoCountInStartTime;
 
+        // If time-based timer expires during silent rest, stop directly when it hits 0 (skip count-in)
+        if (
+          this.config.timer.mode === 'time' &&
+          this.timerEndTime <= this.tempoCountInStartTime + 0.001
+        ) {
+          this.timerStopAtTime = Math.max(restStartTime, this.timerEndTime);
+        }
+
         // Queue a visual event at restStartTime to clear active beat & start rest countdown
         this.visualQueue.push({
           time: restStartTime,
@@ -428,6 +588,14 @@ export class MetronomeEngine {
           phaseEndTime: this.tempoPhaseEndTime,
           nextBpm,
           targetBpm: this.config.trainer.tempo.targetBpm,
+          timerMode: this.config.timer.mode,
+          timerEndTime: this.config.timer.mode === 'time' ? this.timerEndTime : undefined,
+          timerCurrentBar:
+            this.config.timer.mode === 'bars'
+              ? Math.min(this.timerBarsCompleted + 1, this.config.timer.bars)
+              : undefined,
+          timerTotalBars:
+            this.config.timer.mode === 'bars' ? this.config.timer.bars : undefined,
         });
       }
     }
@@ -444,6 +612,13 @@ export class MetronomeEngine {
       beatIndex: isSilentMuteBar ? null : beatIndex,
       subBeatIndex,
       trainerPhase: this.getCurrentTrainerPhase(),
+      timerMode: this.config.timer.mode,
+      timerEndTime: this.config.timer.mode === 'time' ? this.timerEndTime : undefined,
+      timerCurrentBar:
+        this.config.timer.mode === 'bars'
+          ? Math.min(this.timerBarsCompleted + 1, this.config.timer.bars)
+          : undefined,
+      timerTotalBars: this.config.timer.mode === 'bars' ? this.config.timer.bars : undefined,
     };
 
     if (this.pendingBpmChange !== null) {
@@ -627,9 +802,39 @@ export class MetronomeEngine {
     this.callbacks.onTrainerStatus?.(status);
   }
 
+  private buildTimerStatus(now: number): TimerStatus {
+    if (this.uiTimer.mode === 'time') {
+      const endTime = this.uiTimer.endTime ?? this.timerEndTime;
+      return {
+        mode: 'time',
+        remainingSeconds: Math.max(0, Math.ceil(endTime - now)),
+      };
+    }
+    if (this.uiTimer.mode === 'bars') {
+      return {
+        mode: 'bars',
+        currentBar: this.uiTimer.currentBar ?? 1,
+        totalBars: this.uiTimer.totalBars ?? this.config.timer.bars,
+      };
+    }
+    return { mode: 'off' };
+  }
+
+  private emitTimerStatus(status: TimerStatus): void {
+    if (areTimerStatusesEqual(this.lastEmittedTimerStatus, status)) return;
+    this.lastEmittedTimerStatus = status;
+    this.callbacks.onTimerStatus?.(status);
+  }
+
   private drawLoop(): void {
     if (!this.isPlaying || !this.ctx) return;
     const now = this.ctx.currentTime;
+
+    if (this.timerStopAtTime !== null && now >= this.timerStopAtTime) {
+      this.completeTimer();
+      return;
+    }
+
     let latest: ScheduledVisualEvent | null = null;
     let pendingBpm: number | null = null;
 
@@ -655,6 +860,20 @@ export class MetronomeEngine {
         currentBar: latest.currentBar,
         totalBars: latest.totalBars,
       };
+      if (this.config.timer.mode === 'bars') {
+        this.uiTimer = {
+          mode: 'bars',
+          currentBar: Math.min(latest.timerCurrentBar ?? this.uiTimer.currentBar ?? 1, this.config.timer.bars),
+          totalBars: this.config.timer.bars,
+        };
+      } else if (this.config.timer.mode === 'time') {
+        this.uiTimer = {
+          mode: 'time',
+          endTime: this.timerEndTime,
+        };
+      } else {
+        this.uiTimer = { mode: 'off' };
+      }
       this.callbacks.onTick({
         beatIndex: latest.beatIndex,
         subBeatIndex: latest.subBeatIndex,
@@ -662,6 +881,7 @@ export class MetronomeEngine {
     }
 
     this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
+    this.emitTimerStatus(this.buildTimerStatus(now));
     this.rafId = window.requestAnimationFrame(() => this.drawLoop());
   }
 }

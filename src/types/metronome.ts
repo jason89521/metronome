@@ -8,7 +8,16 @@ export type SoundProfile = 'digital' | 'woodblock' | 'mechanical';
 
 export type TrainerMode = 'off' | 'tempo' | 'mute';
 
+export type TimerMode = 'off' | 'bars' | 'time';
+
 export type TimeUnit = 'sec' | 'min';
+
+export interface TimerSettings {
+  mode: TimerMode;
+  bars: number; // 1..999
+  minutes: number; // 0..99
+  seconds: number; // 0..59 (total >= 1s)
+}
 
 export interface TempoTrainerConfig {
   practiceDuration: number; // 1..999
@@ -40,6 +49,7 @@ export interface MetronomeSettings {
   muted: boolean;
   soundProfile: SoundProfile;
   trainer: TrainerSettings;
+  timer: TimerSettings;
 }
 
 export type PresetSettings = Omit<MetronomeSettings, 'volume' | 'muted'>;
@@ -58,7 +68,15 @@ export const VALID_SUBS: Subdivision[] = [1, 2, 3, 4];
 export const VALID_SOUNDS: SoundProfile[] = ['digital', 'woodblock', 'mechanical'];
 export const VALID_ACCENTS: BeatAccent[] = ['accent', 'normal', 'mute'];
 export const VALID_TRAINER_MODES: TrainerMode[] = ['off', 'tempo', 'mute'];
+export const VALID_TIMER_MODES: TimerMode[] = ['off', 'bars', 'time'];
 export const VALID_TIME_UNITS: TimeUnit[] = ['sec', 'min'];
+
+export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
+  mode: 'off',
+  bars: 16,
+  minutes: 3,
+  seconds: 0,
+};
 
 export const DEFAULT_TRAINER_SETTINGS: TrainerSettings = {
   mode: 'off',
@@ -86,6 +104,7 @@ export const DEFAULT_SETTINGS: MetronomeSettings = {
   muted: false,
   soundProfile: 'digital',
   trainer: DEFAULT_TRAINER_SETTINGS,
+  timer: DEFAULT_TIMER_SETTINGS,
 };
 
 export function normalizeAccents(beatsPerBar: number, existing?: BeatAccent[]): BeatAccent[] {
@@ -192,6 +211,62 @@ export function areTrainerSettingsEqual(a: TrainerSettings, b: TrainerSettings):
   );
 }
 
+export function cloneTimerSettings(timer: TimerSettings): TimerSettings {
+  return {
+    mode: timer.mode,
+    bars: timer.bars,
+    minutes: timer.minutes,
+    seconds: timer.seconds,
+  };
+}
+
+export function getTimerTotalSeconds(timer: Pick<TimerSettings, 'minutes' | 'seconds'>): number {
+  return Math.max(1, timer.minutes * 60 + timer.seconds);
+}
+
+export function sanitizeTimerSettings(
+  raw: Partial<TimerSettings> | null | undefined,
+): TimerSettings {
+  const mode = VALID_TIMER_MODES.includes(raw?.mode as TimerMode)
+    ? (raw?.mode as TimerMode)
+    : DEFAULT_TIMER_SETTINGS.mode;
+
+  const bars =
+    typeof raw?.bars === 'number' && Number.isFinite(raw.bars)
+      ? Math.min(999, Math.max(1, Math.round(raw.bars)))
+      : DEFAULT_TIMER_SETTINGS.bars;
+
+  const minutes =
+    typeof raw?.minutes === 'number' && Number.isFinite(raw.minutes)
+      ? Math.min(99, Math.max(0, Math.round(raw.minutes)))
+      : DEFAULT_TIMER_SETTINGS.minutes;
+
+  let seconds =
+    typeof raw?.seconds === 'number' && Number.isFinite(raw.seconds)
+      ? Math.min(59, Math.max(0, Math.round(raw.seconds)))
+      : DEFAULT_TIMER_SETTINGS.seconds;
+
+  if (minutes === 0 && seconds === 0) {
+    seconds = 1;
+  }
+
+  return {
+    mode,
+    bars,
+    minutes,
+    seconds,
+  };
+}
+
+export function areTimerSettingsEqual(a: TimerSettings, b: TimerSettings): boolean {
+  return (
+    a.mode === b.mode &&
+    a.bars === b.bars &&
+    a.minutes === b.minutes &&
+    a.seconds === b.seconds
+  );
+}
+
 export function extractPresetSettings(settings: MetronomeSettings): PresetSettings {
   return {
     bpm: settings.bpm,
@@ -201,6 +276,7 @@ export function extractPresetSettings(settings: MetronomeSettings): PresetSettin
     subdivision: settings.subdivision,
     soundProfile: settings.soundProfile,
     trainer: cloneTrainerSettings(settings.trainer),
+    timer: cloneTimerSettings(settings.timer),
   };
 }
 
@@ -212,7 +288,8 @@ export function arePresetSettingsEqual(a: PresetSettings, b: PresetSettings): bo
     a.subdivision !== b.subdivision ||
     a.soundProfile !== b.soundProfile ||
     a.accents.length !== b.accents.length ||
-    !areTrainerSettingsEqual(a.trainer, b.trainer)
+    !areTrainerSettingsEqual(a.trainer, b.trainer) ||
+    !areTimerSettingsEqual(a.timer, b.timer)
   ) {
     return false;
   }
@@ -251,6 +328,7 @@ export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | und
     : DEFAULT_SETTINGS.soundProfile;
 
   const trainer = sanitizeTrainerSettings(raw?.trainer);
+  const timer = sanitizeTimerSettings(raw?.timer);
 
   return {
     bpm,
@@ -260,6 +338,7 @@ export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | und
     subdivision,
     soundProfile,
     trainer,
+    timer,
   };
 }
 

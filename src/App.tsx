@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MetronomeEngine, type TrainerStatus } from './audio/MetronomeEngine';
+import {
+  MetronomeEngine,
+  type TimerStatus,
+  type TrainerStatus,
+} from './audio/MetronomeEngine';
 import { BeatIndicators } from './components/BeatIndicators';
 import { BottomBar } from './components/BottomBar';
 import { ControlPanel } from './components/ControlPanel';
@@ -11,6 +15,7 @@ import {
   SubdivisionSheet,
   TimeSignatureSheet,
 } from './components/Sheets';
+import { TimerSheet } from './components/TimerSheet';
 import { TopBar } from './components/TopBar';
 import { TrainerSheet } from './components/TrainerSheet';
 import { usePersistentPresets } from './hooks/usePersistentPresets';
@@ -18,6 +23,7 @@ import { usePersistentSettings } from './hooks/usePersistentSettings';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
   arePresetSettingsEqual,
+  cloneTimerSettings,
   cloneTrainerSettings,
   cycleAccent,
   extractPresetSettings,
@@ -28,6 +34,7 @@ import {
   type MetronomePreset,
   type SoundProfile,
   type Subdivision,
+  type TimerSettings,
   type TrainerSettings,
 } from './types/metronome';
 
@@ -38,7 +45,8 @@ type ActiveSheet =
   | 'subdivision'
   | 'settings'
   | 'presets'
-  | 'trainer';
+  | 'trainer'
+  | 'timer';
 
 export default function App() {
   const [settings, setSettings] = usePersistentSettings();
@@ -55,6 +63,8 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeBeat, setActiveBeat] = useState<number | null>(null);
   const [trainerStatus, setTrainerStatus] = useState<TrainerStatus>({ phase: 'off' });
+  const [timerStatus, setTimerStatus] = useState<TimerStatus>({ mode: 'off' });
+  const [timerCompleted, setTimerCompleted] = useState(false);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
 
   const isActivePresetModified = useMemo(() => {
@@ -81,6 +91,14 @@ export default function App() {
       onTrainerStatus: (status) => {
         setTrainerStatus(status);
       },
+      onTimerStatus: (status) => {
+        setTimerStatus(status);
+      },
+      onTimerComplete: () => {
+        setIsPlaying(false);
+        setActiveBeat(null);
+        setTimerCompleted(true);
+      },
     });
     engineRef.current = engine;
     return () => {
@@ -104,6 +122,7 @@ export default function App() {
         setActiveBeat(null);
         return false;
       }
+      setTimerCompleted(false);
       engine.start();
       return true;
     });
@@ -233,8 +252,17 @@ export default function App() {
     [setSettings],
   );
 
+  const handleTimerChange = useCallback(
+    (timer: TimerSettings) => {
+      setTimerCompleted(false);
+      setSettings((prev) => ({ ...prev, timer }));
+    },
+    [setSettings],
+  );
+
   const handleSelectPreset = useCallback(
     (preset: MetronomePreset) => {
+      setTimerCompleted(false);
       setSettings((prev) => ({
         ...prev,
         bpm: preset.settings.bpm,
@@ -244,6 +272,7 @@ export default function App() {
         subdivision: preset.settings.subdivision,
         soundProfile: preset.settings.soundProfile,
         trainer: cloneTrainerSettings(preset.settings.trainer),
+        timer: cloneTimerSettings(preset.settings.timer),
       }));
       setActivePresetId(preset.id);
     },
@@ -279,6 +308,8 @@ export default function App() {
         activeBeat={activeBeat}
         isPlaying={isPlaying}
         trainerStatus={trainerStatus}
+        timerStatus={timerStatus}
+        timerCompleted={timerCompleted}
         onCycleAccent={handleCycleAccent}
       />
 
@@ -287,9 +318,12 @@ export default function App() {
         presetCount={presets.length}
         trainer={settings.trainer}
         trainerStatus={trainerStatus}
+        timer={settings.timer}
+        timerStatus={timerStatus}
         isPlaying={isPlaying}
         onOpenPresets={() => setActiveSheet('presets')}
         onOpenTrainer={() => setActiveSheet('trainer')}
+        onOpenTimer={() => setActiveSheet('timer')}
       />
 
       <ControlPanel
@@ -326,6 +360,13 @@ export default function App() {
         open={activeSheet === 'trainer'}
         trainer={settings.trainer}
         onChangeTrainer={handleTrainerChange}
+        onClose={() => setActiveSheet('none')}
+      />
+
+      <TimerSheet
+        open={activeSheet === 'timer'}
+        timer={settings.timer}
+        onChangeTimer={handleTimerChange}
         onClose={() => setActiveSheet('none')}
       />
 
