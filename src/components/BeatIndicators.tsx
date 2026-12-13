@@ -40,7 +40,7 @@ export function BeatIndicators({
   return (
     <section
       aria-label="節拍指示區"
-      className="flex flex-1 flex-col items-center justify-center bg-[#1b1b1b] px-5 py-6"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center bg-[#1b1b1b] px-5 py-4"
     >
       <div
         className={`grid place-items-center gap-x-5 gap-y-5 sm:gap-x-8 sm:gap-y-6 ${count >= 4 ? maxColsClass : ''}`}
@@ -96,7 +96,7 @@ export function BeatIndicators({
         })}
       </div>
 
-      <p className="mt-8 text-xs tracking-wide text-[#6e6e6e]">
+      <p className="mt-5 text-xs tracking-wide text-[#6e6e6e] sm:mt-8">
         點擊圓點切換：強音 &gt; / 普通 / 靜音
       </p>
     </section>

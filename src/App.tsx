@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MetronomeEngine } from './audio/MetronomeEngine';
 import { BeatIndicators } from './components/BeatIndicators';
 import { BottomBar } from './components/BottomBar';
 import { ControlPanel } from './components/ControlPanel';
+import { PresetsBar } from './components/PresetsBar';
+import { PresetsSheet } from './components/PresetsSheet';
 import {
   BpmSheet,
   SettingsSheet,
@@ -10,25 +12,44 @@ import {
   TimeSignatureSheet,
 } from './components/Sheets';
 import { TopBar } from './components/TopBar';
+import { usePersistentPresets } from './hooks/usePersistentPresets';
 import { usePersistentSettings } from './hooks/usePersistentSettings';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
+  arePresetSettingsEqual,
   cycleAccent,
+  extractPresetSettings,
   MAX_BPM,
   MIN_BPM,
   normalizeAccents,
   type BeatUnit,
+  type MetronomePreset,
   type SoundProfile,
   type Subdivision,
 } from './types/metronome';
 
-type ActiveSheet = 'none' | 'bpm' | 'timeSignature' | 'subdivision' | 'settings';
+type ActiveSheet = 'none' | 'bpm' | 'timeSignature' | 'subdivision' | 'settings' | 'presets';
 
 export default function App() {
   const [settings, setSettings] = usePersistentSettings();
+  const {
+    presets,
+    activePresetId,
+    activePreset,
+    setActivePresetId,
+    createPreset,
+    updatePresetSettings,
+    renamePreset,
+    deletePreset,
+  } = usePersistentPresets();
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeBeat, setActiveBeat] = useState<number | null>(null);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
+
+  const isActivePresetModified = useMemo(() => {
+    if (!activePreset) return false;
+    return !arePresetSettingsEqual(extractPresetSettings(settings), activePreset.settings);
+  }, [activePreset, settings]);
 
   const engineRef = useRef<MetronomeEngine | null>(null);
   const tapTimesRef = useRef<number[]>([]);
@@ -185,6 +206,36 @@ export default function App() {
     [setSettings],
   );
 
+  const handleSelectPreset = useCallback(
+    (preset: MetronomePreset) => {
+      setSettings((prev) => ({
+        ...prev,
+        bpm: preset.settings.bpm,
+        beatsPerBar: preset.settings.beatsPerBar,
+        beatUnit: preset.settings.beatUnit,
+        accents: [...preset.settings.accents],
+        subdivision: preset.settings.subdivision,
+        soundProfile: preset.settings.soundProfile,
+      }));
+      setActivePresetId(preset.id);
+    },
+    [setActivePresetId, setSettings],
+  );
+
+  const handleCreatePreset = useCallback(
+    (name: string) => {
+      createPreset(name, extractPresetSettings(settings));
+    },
+    [createPreset, settings],
+  );
+
+  const handleOverwritePreset = useCallback(
+    (id: string) => {
+      updatePresetSettings(id, extractPresetSettings(settings));
+    },
+    [settings, updatePresetSettings],
+  );
+
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#1b1b1b]">
       <TopBar
@@ -202,6 +253,13 @@ export default function App() {
         onCycleAccent={handleCycleAccent}
       />
 
+      <PresetsBar
+        activePreset={activePreset}
+        isModified={isActivePresetModified}
+        presetCount={presets.length}
+        onOpenPresets={() => setActiveSheet('presets')}
+      />
+
       <ControlPanel
         bpm={settings.bpm}
         isPlaying={isPlaying}
@@ -217,6 +275,19 @@ export default function App() {
         subdivision={settings.subdivision}
         onOpenTimeSignature={() => setActiveSheet('timeSignature')}
         onOpenSubdivision={() => setActiveSheet('subdivision')}
+      />
+
+      <PresetsSheet
+        open={activeSheet === 'presets'}
+        presets={presets}
+        activePresetId={activePresetId}
+        isModified={isActivePresetModified}
+        onSelectPreset={handleSelectPreset}
+        onCreatePreset={handleCreatePreset}
+        onOverwritePreset={handleOverwritePreset}
+        onRenamePreset={renamePreset}
+        onDeletePreset={deletePreset}
+        onClose={() => setActiveSheet('none')}
       />
 
       <BpmSheet

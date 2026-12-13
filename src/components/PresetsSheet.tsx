@@ -1,0 +1,380 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import type {
+  BeatAccent,
+  MetronomePreset,
+  SoundProfile,
+  Subdivision,
+} from '../types/metronome';
+import { BottomSheet } from './BottomSheet';
+
+interface PresetsSheetProps {
+  open: boolean;
+  presets: MetronomePreset[];
+  activePresetId: string | null;
+  isModified: boolean;
+  onSelectPreset: (preset: MetronomePreset) => void;
+  onCreatePreset: (name: string) => void;
+  onOverwritePreset: (id: string) => void;
+  onRenamePreset: (id: string, name: string) => void;
+  onDeletePreset: (id: string) => void;
+  onClose: () => void;
+}
+
+const SOUND_SHORT_LABEL: Record<SoundProfile, string> = {
+  digital: '電子',
+  woodblock: '木魚',
+  mechanical: '機械',
+};
+
+const SUBDIVISION_SHORT_LABEL: Record<Subdivision, string> = {
+  1: '四分',
+  2: '八分',
+  3: '三連音',
+  4: '十六分',
+};
+
+function MiniAccentDots({ accents }: { accents: BeatAccent[] }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1" aria-hidden="true">
+      {accents.map((accent, idx) => {
+        if (accent === 'accent') {
+          return (
+            <span
+              key={idx}
+              className="h-2 w-2 rounded-full bg-[#a6ff1a] shadow-[0_0_4px_rgba(166,255,26,0.5)]"
+            />
+          );
+        }
+        if (accent === 'normal') {
+          return <span key={idx} className="h-2 w-2 rounded-full bg-[#a6ff1a]/45" />;
+        }
+        return (
+          <span
+            key={idx}
+            className="h-2 w-2 rounded-full border border-[#666666] bg-transparent"
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export function PresetsSheet({
+  open,
+  presets,
+  activePresetId,
+  isModified,
+  onSelectPreset,
+  onCreatePreset,
+  onOverwritePreset,
+  onRenamePreset,
+  onDeletePreset,
+  onClose,
+}: PresetsSheetProps) {
+  const [newName, setNewName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [justUpdatedId, setJustUpdatedId] = useState<string | null>(null);
+
+  const editInputRef = useRef<HTMLInputElement | null>(null);
+  const updatedTimerRef = useRef<number | null>(null);
+
+  // Reset transient UI state whenever the sheet closes or reopens
+  useEffect(() => {
+    if (!open) {
+      setNewName('');
+      setEditingId(null);
+      setEditingName('');
+      setConfirmDeleteId(null);
+      setJustUpdatedId(null);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (editingId) {
+      editInputRef.current?.focus();
+      editInputRef.current?.select();
+    }
+  }, [editingId]);
+
+  useEffect(() => {
+    return () => {
+      if (updatedTimerRef.current !== null) {
+        window.clearTimeout(updatedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activePreset = presets.find((p) => p.id === activePresetId) ?? null;
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    onCreatePreset(trimmed);
+    setNewName('');
+    setConfirmDeleteId(null);
+  };
+
+  const handleStartRename = (preset: MetronomePreset) => {
+    setEditingId(preset.id);
+    setEditingName(preset.name);
+    setConfirmDeleteId(null);
+  };
+
+  const handleCommitRename = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingId) return;
+    const trimmed = editingName.trim();
+    if (trimmed) {
+      onRenamePreset(editingId, trimmed);
+    }
+    setEditingId(null);
+    setEditingName('');
+  };
+
+  const handleOverwrite = (id: string) => {
+    onOverwritePreset(id);
+    setConfirmDeleteId(null);
+    setJustUpdatedId(id);
+    if (updatedTimerRef.current !== null) {
+      window.clearTimeout(updatedTimerRef.current);
+    }
+    updatedTimerRef.current = window.setTimeout(() => {
+      setJustUpdatedId(null);
+    }, 1200);
+  };
+
+  return (
+    <BottomSheet open={open} title="預設清單" onClose={onClose}>
+      <div className="flex flex-col gap-3.5">
+        {/* One-tap update banner when active preset has unsaved changes */}
+        {activePreset && isModified && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#a6ff1a]/40 bg-[#a6ff1a]/10 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-[#e8e8e8]">
+                「{activePreset.name}」有未儲存的變更
+              </p>
+              <p className="text-[11px] text-[#a6ff1a]/80">
+                可覆蓋更新原預設，或於下方另存新預設
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleOverwrite(activePreset.id)}
+              className="shrink-0 rounded-lg bg-[#a6ff1a] px-3 py-1.5 text-xs font-semibold text-[#1b1b1b] transition hover:bg-[#b8ff47] active:scale-95"
+            >
+              覆蓋更新
+            </button>
+          </div>
+        )}
+
+        {/* Save current settings as a new preset */}
+        <form onSubmit={handleCreate} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            maxLength={40}
+            placeholder="輸入名稱以儲存目前設定…"
+            aria-label="新預設名稱"
+            className="min-w-0 flex-1 rounded-xl border border-[#4a4a4a] bg-[#1b1b1b] px-3.5 py-2.5 text-sm text-[#ececec] placeholder-[#787878] outline-none transition focus:border-[#a6ff1a]"
+          />
+          <button
+            type="submit"
+            disabled={!newName.trim()}
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#a6ff1a] px-3.5 py-2.5 text-sm font-semibold text-[#1b1b1b] transition hover:bg-[#b8ff47] active:scale-95 disabled:bg-[#3a3a3a] disabled:text-[#787878]"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2.4} />
+            儲存
+          </button>
+        </form>
+
+        {/* Preset list */}
+        <div className="max-h-[45dvh] overflow-y-auto overscroll-contain">
+          {presets.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-7 text-center">
+              <p className="text-sm text-[#bdbdbd]">尚未儲存任何預設</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#828282]">
+                將目前的 BPM、拍號、重音、切分與音色命名儲存後，即可隨時一鍵切換。
+              </p>
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {presets.map((preset) => {
+                const isActive = preset.id === activePresetId;
+                const isEditing = preset.id === editingId;
+                const isConfirmingDelete = preset.id === confirmDeleteId;
+                const isJustUpdated = preset.id === justUpdatedId;
+
+                if (isEditing) {
+                  return (
+                    <li
+                      key={preset.id}
+                      className="rounded-xl border border-[#a6ff1a]/70 bg-[#2f2f2f] p-2.5"
+                    >
+                      <form onSubmit={handleCommitRename} className="flex items-center gap-2">
+                        <input
+                          ref={editInputRef}
+                          type="text"
+                          value={editingName}
+                          onChange={(e) => setEditingName(e.target.value)}
+                          maxLength={40}
+                          aria-label="重新命名預設"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.stopPropagation();
+                              setEditingId(null);
+                              setEditingName('');
+                            }
+                          }}
+                          className="min-w-0 flex-1 rounded-lg border border-[#525252] bg-[#1b1b1b] px-3 py-1.5 text-sm text-white outline-none focus:border-[#a6ff1a]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!editingName.trim()}
+                          aria-label="儲存新名稱"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#a6ff1a] text-[#1b1b1b] transition active:scale-90 disabled:bg-[#444] disabled:text-[#777]"
+                        >
+                          <Check className="h-4 w-4" strokeWidth={2.4} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(null);
+                            setEditingName('');
+                          }}
+                          aria-label="取消重新命名"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#3c3c3c] text-[#bdbdbd] transition hover:text-white active:scale-90"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </form>
+                    </li>
+                  );
+                }
+
+                return (
+                  <li
+                    key={preset.id}
+                    className={`flex items-center gap-2 rounded-xl border p-2.5 transition ${
+                      isActive
+                        ? 'border-[#a6ff1a]/80 bg-[#a6ff1a]/10'
+                        : 'border-[#454545] bg-[#303030] hover:border-[#606060]'
+                    }`}
+                  >
+                    {/* Main clickable area: load preset and close */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectPreset(preset);
+                        onClose();
+                      }}
+                      className="min-w-0 flex-1 rounded-lg px-1.5 py-0.5 text-left transition active:scale-[0.99]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-[#ececec]">
+                          {preset.name}
+                        </span>
+                        {isActive && (
+                          <span className="shrink-0 rounded-full bg-[#a6ff1a]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#a6ff1a]">
+                            {isModified ? '已修改' : '使用中'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-[#9e9e9e]">
+                        <span className="font-medium text-[#d4d4d4]">
+                          {preset.settings.bpm} BPM
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {preset.settings.beatsPerBar}/{preset.settings.beatUnit}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{SUBDIVISION_SHORT_LABEL[preset.settings.subdivision]}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{SOUND_SHORT_LABEL[preset.settings.soundProfile]}</span>
+                      </div>
+
+                      <MiniAccentDots accents={preset.settings.accents} />
+                    </button>
+
+                    {/* Row management actions */}
+                    <div className="flex shrink-0 items-center gap-1">
+                      {isConfirmingDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeletePreset(preset.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="rounded-lg bg-[#e5484d] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#f05459] active:scale-95"
+                          >
+                            確認刪除
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            aria-label="取消刪除"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#3c3c3c] text-[#bdbdbd] transition hover:text-white active:scale-90"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleOverwrite(preset.id)}
+                            title="以目前設定覆蓋更新"
+                            aria-label={`以目前設定覆蓋更新 ${preset.name}`}
+                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition active:scale-90 ${
+                              isJustUpdated
+                                ? 'bg-[#a6ff1a]/20 text-[#a6ff1a]'
+                                : 'text-[#9e9e9e] hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            {isJustUpdated ? (
+                              <Check className="h-4 w-4" strokeWidth={2.4} />
+                            ) : (
+                              <RefreshCw className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStartRename(preset)}
+                            title="重新命名"
+                            aria-label={`重新命名 ${preset.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9e9e9e] transition hover:bg-white/10 hover:text-white active:scale-90"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setConfirmDeleteId(preset.id);
+                            }}
+                            title="刪除預設"
+                            aria-label={`刪除 ${preset.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9e9e9e] transition hover:bg-[#e5484d]/15 hover:text-[#ff6b6b] active:scale-90"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    </BottomSheet>
+  );
+}

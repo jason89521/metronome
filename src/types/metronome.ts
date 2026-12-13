@@ -17,8 +17,21 @@ export interface MetronomeSettings {
   soundProfile: SoundProfile;
 }
 
+export type PresetSettings = Omit<MetronomeSettings, 'volume' | 'muted'>;
+
+export interface MetronomePreset {
+  id: string;
+  name: string;
+  settings: PresetSettings;
+}
+
 export const MIN_BPM = 20;
 export const MAX_BPM = 300;
+
+export const VALID_UNITS: BeatUnit[] = [2, 4, 8];
+export const VALID_SUBS: Subdivision[] = [1, 2, 3, 4];
+export const VALID_SOUNDS: SoundProfile[] = ['digital', 'woodblock', 'mechanical'];
+export const VALID_ACCENTS: BeatAccent[] = ['accent', 'normal', 'mute'];
 
 export const DEFAULT_SETTINGS: MetronomeSettings = {
   bpm: 80,
@@ -47,6 +60,72 @@ export function cycleAccent(current: BeatAccent): BeatAccent {
   if (current === 'accent') return 'normal';
   if (current === 'normal') return 'mute';
   return 'accent';
+}
+
+export function extractPresetSettings(settings: MetronomeSettings): PresetSettings {
+  return {
+    bpm: settings.bpm,
+    beatsPerBar: settings.beatsPerBar,
+    beatUnit: settings.beatUnit,
+    accents: [...settings.accents],
+    subdivision: settings.subdivision,
+    soundProfile: settings.soundProfile,
+  };
+}
+
+export function arePresetSettingsEqual(a: PresetSettings, b: PresetSettings): boolean {
+  if (
+    a.bpm !== b.bpm ||
+    a.beatsPerBar !== b.beatsPerBar ||
+    a.beatUnit !== b.beatUnit ||
+    a.subdivision !== b.subdivision ||
+    a.soundProfile !== b.soundProfile ||
+    a.accents.length !== b.accents.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.accents.length; i++) {
+    if (a.accents[i] !== b.accents[i]) return false;
+  }
+  return true;
+}
+
+export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | undefined): PresetSettings {
+  const bpm =
+    typeof raw?.bpm === 'number' && Number.isFinite(raw.bpm)
+      ? Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(raw.bpm)))
+      : DEFAULT_SETTINGS.bpm;
+
+  const beatsPerBar =
+    typeof raw?.beatsPerBar === 'number' && Number.isInteger(raw.beatsPerBar)
+      ? Math.min(12, Math.max(1, raw.beatsPerBar))
+      : DEFAULT_SETTINGS.beatsPerBar;
+
+  const beatUnit = VALID_UNITS.includes(raw?.beatUnit as BeatUnit)
+    ? (raw?.beatUnit as BeatUnit)
+    : DEFAULT_SETTINGS.beatUnit;
+
+  const rawAccents = Array.isArray(raw?.accents)
+    ? raw.accents.filter((a): a is BeatAccent => VALID_ACCENTS.includes(a as BeatAccent))
+    : undefined;
+  const accents = normalizeAccents(beatsPerBar, rawAccents);
+
+  const subdivision = VALID_SUBS.includes(raw?.subdivision as Subdivision)
+    ? (raw?.subdivision as Subdivision)
+    : DEFAULT_SETTINGS.subdivision;
+
+  const soundProfile = VALID_SOUNDS.includes(raw?.soundProfile as SoundProfile)
+    ? (raw?.soundProfile as SoundProfile)
+    : DEFAULT_SETTINGS.soundProfile;
+
+  return {
+    bpm,
+    beatsPerBar,
+    beatUnit,
+    accents,
+    subdivision,
+    soundProfile,
+  };
 }
 
 export const SOUND_OPTIONS: { id: SoundProfile; label: string; description: string }[] = [
