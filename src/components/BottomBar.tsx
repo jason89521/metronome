@@ -17,9 +17,9 @@ export function BottomBar({
   onOpenSubdivision,
 }: BottomBarProps) {
   return (
-    <footer className="bg-[#303030] px-2 pt-3 pb-[max(env(safe-area-inset-bottom),1.1rem)]">
-      <div className="grid w-full grid-cols-3 items-center">
-        {/* Time Signature */}
+    <footer className="bg-[#303030] px-5 pt-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] sm:px-8 sm:pt-5">
+      <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center">
+        {/* Time Signature (left) */}
         <div className="flex justify-center">
           <button
             type="button"
@@ -31,7 +31,10 @@ export function BottomBar({
           </button>
         </div>
 
-        {/* Subdivision */}
+        {/* Center spacer reserved for overlapping Play/Pause button */}
+        <div className="w-24 sm:w-28" aria-hidden="true" />
+
+        {/* Subdivision (right) */}
         <div className="flex justify-center">
           <button
             type="button"
@@ -42,9 +45,6 @@ export function BottomBar({
             <SubdivisionIcon subdivision={subdivision} className="h-8 w-10" />
           </button>
         </div>
-
-        {/* Right spacer reserved for overlapping Play/Pause button */}
-        <div aria-hidden="true" />
       </div>
     </footer>
   );
