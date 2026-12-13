@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MetronomeEngine } from './audio/MetronomeEngine';
+import { MetronomeEngine, type TrainerStatus } from './audio/MetronomeEngine';
 import { BeatIndicators } from './components/BeatIndicators';
 import { BottomBar } from './components/BottomBar';
 import { ControlPanel } from './components/ControlPanel';
@@ -12,11 +12,13 @@ import {
   TimeSignatureSheet,
 } from './components/Sheets';
 import { TopBar } from './components/TopBar';
+import { TrainerSheet } from './components/TrainerSheet';
 import { usePersistentPresets } from './hooks/usePersistentPresets';
 import { usePersistentSettings } from './hooks/usePersistentSettings';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
   arePresetSettingsEqual,
+  cloneTrainerSettings,
   cycleAccent,
   extractPresetSettings,
   MAX_BPM,
@@ -26,9 +28,17 @@ import {
   type MetronomePreset,
   type SoundProfile,
   type Subdivision,
+  type TrainerSettings,
 } from './types/metronome';
 
-type ActiveSheet = 'none' | 'bpm' | 'timeSignature' | 'subdivision' | 'settings' | 'presets';
+type ActiveSheet =
+  | 'none'
+  | 'bpm'
+  | 'timeSignature'
+  | 'subdivision'
+  | 'settings'
+  | 'presets'
+  | 'trainer';
 
 export default function App() {
   const [settings, setSettings] = usePersistentSettings();
@@ -41,9 +51,10 @@ export default function App() {
     updatePresetSettings,
     renamePreset,
     deletePreset,
-  } = usePersistentPresets();
+  } = usePersistentPresets(extractPresetSettings(settings));
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeBeat, setActiveBeat] = useState<number | null>(null);
+  const [trainerStatus, setTrainerStatus] = useState<TrainerStatus>({ phase: 'off' });
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
 
   const isActivePresetModified = useMemo(() => {
@@ -59,8 +70,17 @@ export default function App() {
 
   // Initialize Web Audio engine once
   useEffect(() => {
-    const engine = new MetronomeEngine(settings, (tick) => {
-      setActiveBeat(tick.beatIndex);
+    const engine = new MetronomeEngine(settings, {
+      onTick: (tick) => {
+        setActiveBeat(tick.beatIndex);
+      },
+      onBpmChange: (nextBpm) => {
+        const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(nextBpm)));
+        setSettings((prev) => (prev.bpm === clamped ? prev : { ...prev, bpm: clamped }));
+      },
+      onTrainerStatus: (status) => {
+        setTrainerStatus(status);
+      },
     });
     engineRef.current = engine;
     return () => {
@@ -206,6 +226,13 @@ export default function App() {
     [setSettings],
   );
 
+  const handleTrainerChange = useCallback(
+    (trainer: TrainerSettings) => {
+      setSettings((prev) => ({ ...prev, trainer }));
+    },
+    [setSettings],
+  );
+
   const handleSelectPreset = useCallback(
     (preset: MetronomePreset) => {
       setSettings((prev) => ({
@@ -216,6 +243,7 @@ export default function App() {
         accents: [...preset.settings.accents],
         subdivision: preset.settings.subdivision,
         soundProfile: preset.settings.soundProfile,
+        trainer: cloneTrainerSettings(preset.settings.trainer),
       }));
       setActivePresetId(preset.id);
     },
@@ -250,14 +278,18 @@ export default function App() {
         accents={settings.accents}
         activeBeat={activeBeat}
         isPlaying={isPlaying}
+        trainerStatus={trainerStatus}
         onCycleAccent={handleCycleAccent}
       />
 
       <PresetsBar
         activePreset={activePreset}
-        isModified={isActivePresetModified}
         presetCount={presets.length}
+        trainer={settings.trainer}
+        trainerStatus={trainerStatus}
+        isPlaying={isPlaying}
         onOpenPresets={() => setActiveSheet('presets')}
+        onOpenTrainer={() => setActiveSheet('trainer')}
       />
 
       <ControlPanel
@@ -287,6 +319,13 @@ export default function App() {
         onOverwritePreset={handleOverwritePreset}
         onRenamePreset={renamePreset}
         onDeletePreset={deletePreset}
+        onClose={() => setActiveSheet('none')}
+      />
+
+      <TrainerSheet
+        open={activeSheet === 'trainer'}
+        trainer={settings.trainer}
+        onChangeTrainer={handleTrainerChange}
         onClose={() => setActiveSheet('none')}
       />
 

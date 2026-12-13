@@ -150,15 +150,15 @@ export function PresetsSheet({
   return (
     <BottomSheet open={open} title="預設清單" onClose={onClose}>
       <div className="flex flex-col gap-3.5">
-        {/* One-tap update banner when active preset has unsaved changes */}
+        {/* One-tap update banner when active preset differs from current settings */}
         {activePreset && isModified && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-[#a6ff1a]/40 bg-[#a6ff1a]/10 px-3.5 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-[#e8e8e8]">
-                「{activePreset.name}」有未儲存的變更
+                目前設定與「{activePreset.name}」不同
               </p>
               <p className="text-[11px] text-[#a6ff1a]/80">
-                可覆蓋更新原預設，或於下方另存新預設
+                可覆蓋更新此預設，或於下方另存新預設
               </p>
             </div>
             <button
@@ -198,7 +198,7 @@ export function PresetsSheet({
             <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-7 text-center">
               <p className="text-sm text-[#bdbdbd]">尚未儲存任何預設</p>
               <p className="mt-1 text-xs leading-relaxed text-[#828282]">
-                將目前的 BPM、拍號、重音、切分與音色命名儲存後，即可隨時一鍵切換。
+                將目前的 BPM、拍號、重音、切分、音色與練習模式命名儲存後，即可隨時一鍵切換。
               </p>
             </div>
           ) : (
@@ -280,7 +280,7 @@ export function PresetsSheet({
                         </span>
                         {isActive && (
                           <span className="shrink-0 rounded-full bg-[#a6ff1a]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#a6ff1a]">
-                            {isModified ? '已修改' : '使用中'}
+                            使用中
                           </span>
                         )}
                       </div>
@@ -297,6 +297,23 @@ export function PresetsSheet({
                         <span>{SUBDIVISION_SHORT_LABEL[preset.settings.subdivision]}</span>
                         <span aria-hidden="true">·</span>
                         <span>{SOUND_SHORT_LABEL[preset.settings.soundProfile]}</span>
+                        {preset.settings.trainer.mode === 'tempo' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#a6ff1a]">
+                              加速 +{preset.settings.trainer.tempo.bpmStep}
+                            </span>
+                          </>
+                        )}
+                        {preset.settings.trainer.mode === 'mute' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#a6ff1a]">
+                              靜音 {preset.settings.trainer.mute.playBars}:
+                              {preset.settings.trainer.mute.muteBars}
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <MiniAccentDots accents={preset.settings.accents} />

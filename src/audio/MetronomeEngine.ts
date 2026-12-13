@@ -1,4 +1,11 @@
-import type { BeatAccent, SoundProfile, Subdivision } from '../types/metronome';
+import {
+  cloneTrainerSettings,
+  MAX_BPM,
+  type BeatAccent,
+  type SoundProfile,
+  type Subdivision,
+  type TrainerSettings,
+} from '../types/metronome';
 
 export interface EngineConfig {
   bpm: number;
@@ -8,49 +15,227 @@ export interface EngineConfig {
   volume: number;
   muted: boolean;
   soundProfile: SoundProfile;
+  trainer: TrainerSettings;
+}
+
+export type TrainerPhase =
+  | 'off'
+  | 'tempo-practice'
+  | 'tempo-rest'
+  | 'tempo-countin'
+  | 'tempo-done'
+  | 'mute-play'
+  | 'mute-silent';
+
+export interface TrainerStatus {
+  phase: TrainerPhase;
+  remainingSeconds?: number;
+  nextBpm?: number;
+  targetBpm?: number;
+  currentBar?: number;
+  totalBars?: number;
 }
 
 export interface BeatTickEvent {
-  beatIndex: number; // 0-based main beat index
-  subBeatIndex: number; // 0-based subdivision index within the beat
+  beatIndex: number | null; // null during silent mute bar or silent rest
+  subBeatIndex: number;
 }
 
-interface ScheduledVisualTick extends BeatTickEvent {
+export interface EngineCallbacks {
+  onTick: (event: BeatTickEvent) => void;
+  onBpmChange?: (bpm: number) => void;
+  onTrainerStatus?: (status: TrainerStatus) => void;
+}
+
+interface ScheduledVisualEvent {
   time: number;
+  beatIndex: number | null;
+  subBeatIndex: number;
+  bpmChange?: number;
+  trainerPhase: TrainerPhase;
+  phaseEndTime?: number;
+  nextBpm?: number;
+  targetBpm?: number;
+  currentBar?: number;
+  totalBars?: number;
+}
+
+interface ActiveUiPhase {
+  phase: TrainerPhase;
+  phaseEndTime?: number;
+  nextBpm?: number;
+  targetBpm?: number;
+  currentBar?: number;
+  totalBars?: number;
 }
 
 const LOOKAHEAD_MS = 25;
 const SCHEDULE_AHEAD_SEC = 0.1;
+
+function areStatusesEqual(a: TrainerStatus | null, b: TrainerStatus): boolean {
+  if (!a) return false;
+  return (
+    a.phase === b.phase &&
+    a.remainingSeconds === b.remainingSeconds &&
+    a.nextBpm === b.nextBpm &&
+    a.targetBpm === b.targetBpm &&
+    a.currentBar === b.currentBar &&
+    a.totalBars === b.totalBars
+  );
+}
 
 export class MetronomeEngine {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private isPlaying = false;
   private config: EngineConfig;
-  private onTick: (event: BeatTickEvent) => void;
+  private lastExternalBpm: number;
+  private callbacks: EngineCallbacks;
 
   private currentBeat = 0;
   private currentSubBeat = 0;
   private nextNoteTime = 0;
   private timerId: number | null = null;
   private rafId: number | null = null;
-  private visualQueue: ScheduledVisualTick[] = [];
+  private visualQueue: ScheduledVisualEvent[] = [];
 
-  constructor(config: EngineConfig, onTick: (event: BeatTickEvent) => void) {
-    this.config = { ...config, accents: [...config.accents] };
-    this.onTick = onTick;
+  // Tempo trainer runtime state
+  private tempoPhase: 'practice' | 'rest' | 'countin' | 'done' = 'practice';
+  private tempoPhaseStartTime = 0;
+  private tempoPhaseEndTime = 0;
+  private tempoCountInStartTime = 0;
+  private tempoPendingNextBpm = 80;
+  private pendingBpmChange: number | null = null;
+
+  // Mute trainer runtime state
+  private mutePhase: 'play' | 'silent' = 'play';
+  private muteBarIndex = 0;
+
+  // UI phase state for live countdowns without jitter
+  private uiPhase: ActiveUiPhase = { phase: 'off' };
+  private lastEmittedStatus: TrainerStatus | null = null;
+
+  constructor(config: EngineConfig, callbacks: EngineCallbacks) {
+    this.config = {
+      ...config,
+      accents: [...config.accents],
+      trainer: cloneTrainerSettings(config.trainer),
+    };
+    this.lastExternalBpm = config.bpm;
+    this.callbacks = callbacks;
   }
 
   public updateConfig(next: EngineConfig): void {
     const prevBeats = this.config.beatsPerBar;
     const prevSub = this.config.subdivision;
-    this.config = { ...next, accents: [...next.accents] };
+    const prevMode = this.config.trainer.mode;
+
+    // Preserve engine's internal BPM bump during the lookahead window unless user changed BPM externally
+    const bpmChangedExternally = next.bpm !== this.lastExternalBpm;
+    const effectiveBpm = bpmChangedExternally ? next.bpm : this.config.bpm;
+    this.lastExternalBpm = next.bpm;
+
+    this.config = {
+      ...next,
+      bpm: effectiveBpm,
+      accents: [...next.accents],
+      trainer: cloneTrainerSettings(next.trainer),
+    };
 
     if (this.currentBeat >= next.beatsPerBar || prevBeats !== next.beatsPerBar) {
       this.currentBeat = this.currentBeat % next.beatsPerBar;
     }
     if (this.currentSubBeat >= next.subdivision || prevSub !== next.subdivision) {
       this.currentSubBeat = 0;
+    }
+
+    if (!this.isPlaying || !this.ctx) return;
+
+    const now = this.ctx.currentTime;
+
+    if (prevMode !== next.trainer.mode) {
+      // If we were waiting in a long silent rest, pull scheduling back immediately
+      if (this.nextNoteTime > now + 0.2) {
+        this.nextNoteTime = now + 0.04;
+        this.currentBeat = 0;
+        this.currentSubBeat = 0;
+        this.visualQueue = [];
+      }
+      this.initTrainerState(this.nextNoteTime);
+      return;
+    }
+
+    if (next.trainer.mode === 'tempo') {
+      if (this.tempoPhase === 'practice') {
+        if (this.config.bpm >= next.trainer.tempo.targetBpm) {
+          this.tempoPhase = 'done';
+        } else {
+          this.tempoPhaseEndTime = this.tempoPhaseStartTime + this.getPracticeSeconds();
+        }
+      } else if (this.tempoPhase === 'done' && this.config.bpm < next.trainer.tempo.targetBpm) {
+        this.tempoPhase = 'practice';
+        this.tempoPhaseStartTime = now;
+        this.tempoPhaseEndTime = now + this.getPracticeSeconds();
+      }
+    } else if (next.trainer.mode === 'mute') {
+      if (this.mutePhase === 'play' && this.muteBarIndex >= next.trainer.mute.playBars) {
+        this.mutePhase = 'silent';
+        this.muteBarIndex = 0;
+      } else if (this.mutePhase === 'silent' && this.muteBarIndex >= next.trainer.mute.muteBars) {
+        this.mutePhase = 'play';
+        this.muteBarIndex = 0;
+      }
+    }
+  }
+
+  private getPracticeSeconds(): number {
+    const { practiceDuration, practiceUnit } = this.config.trainer.tempo;
+    return practiceDuration * (practiceUnit === 'min' ? 60 : 1);
+  }
+
+  private getRestSeconds(): number {
+    const { restDuration, restUnit } = this.config.trainer.tempo;
+    return restDuration * (restUnit === 'min' ? 60 : 1);
+  }
+
+  private computeNextBpm(): number {
+    const { bpmStep, targetBpm } = this.config.trainer.tempo;
+    const cap = Math.min(MAX_BPM, targetBpm);
+    if (this.config.bpm >= cap) return this.config.bpm;
+    return Math.min(cap, this.config.bpm + bpmStep);
+  }
+
+  private initTrainerState(startTime: number): void {
+    this.pendingBpmChange = null;
+    this.mutePhase = 'play';
+    this.muteBarIndex = 0;
+
+    if (this.config.trainer.mode === 'tempo') {
+      if (this.config.bpm >= this.config.trainer.tempo.targetBpm) {
+        this.tempoPhase = 'done';
+        this.uiPhase = {
+          phase: 'tempo-done',
+          targetBpm: this.config.trainer.tempo.targetBpm,
+        };
+      } else {
+        this.tempoPhase = 'practice';
+        this.tempoPhaseStartTime = startTime;
+        this.tempoPhaseEndTime = startTime + this.getPracticeSeconds();
+        this.uiPhase = {
+          phase: 'tempo-practice',
+          phaseEndTime: this.tempoPhaseEndTime,
+          nextBpm: this.computeNextBpm(),
+          targetBpm: this.config.trainer.tempo.targetBpm,
+        };
+      }
+    } else if (this.config.trainer.mode === 'mute') {
+      this.uiPhase = {
+        phase: 'mute-play',
+        currentBar: 1,
+        totalBars: this.config.trainer.mute.playBars,
+      };
+    } else {
+      this.uiPhase = { phase: 'off' };
     }
   }
 
@@ -85,7 +270,11 @@ export class MetronomeEngine {
     this.currentBeat = 0;
     this.currentSubBeat = 0;
     this.visualQueue = [];
+    this.lastEmittedStatus = null;
     this.nextNoteTime = ctx.currentTime + 0.04;
+
+    this.initTrainerState(this.nextNoteTime);
+    this.emitTrainerStatus(this.buildStatusFromUiPhase(ctx.currentTime));
 
     this.scheduler();
     this.timerId = window.setInterval(() => this.scheduler(), LOOKAHEAD_MS);
@@ -104,6 +293,10 @@ export class MetronomeEngine {
       this.rafId = null;
     }
     this.visualQueue = [];
+    this.pendingBpmChange = null;
+    this.uiPhase = { phase: 'off' };
+    this.lastEmittedStatus = null;
+    this.callbacks.onTrainerStatus?.({ phase: 'off' });
   }
 
   public previewSound(profile: SoundProfile): void {
@@ -123,6 +316,15 @@ export class MetronomeEngine {
   private scheduler(): void {
     if (!this.ctx || !this.isPlaying) return;
     while (this.nextNoteTime < this.ctx.currentTime + SCHEDULE_AHEAD_SEC) {
+      if (this.config.trainer.mode === 'tempo' && this.tempoPhase === 'rest') {
+        // Silent rest window finished; begin 1-bar count-in at the new BPM
+        this.tempoPhase = 'countin';
+        this.config.bpm = this.tempoPendingNextBpm;
+        this.currentBeat = 0;
+        this.currentSubBeat = 0;
+        this.pendingBpmChange = this.tempoPendingNextBpm;
+      }
+
       this.scheduleNote(this.currentBeat, this.currentSubBeat, this.nextNoteTime);
       this.advanceNote();
     }
@@ -137,13 +339,137 @@ export class MetronomeEngine {
     if (this.currentSubBeat >= this.config.subdivision) {
       this.currentSubBeat = 0;
       this.currentBeat = (this.currentBeat + 1) % this.config.beatsPerBar;
+
+      // Completed a full bar
+      if (this.currentBeat === 0) {
+        this.onBarBoundary();
+      }
+    }
+  }
+
+  private onBarBoundary(): void {
+    const mode = this.config.trainer.mode;
+
+    if (mode === 'mute') {
+      this.muteBarIndex += 1;
+      if (this.mutePhase === 'play' && this.muteBarIndex >= this.config.trainer.mute.playBars) {
+        this.mutePhase = 'silent';
+        this.muteBarIndex = 0;
+      } else if (
+        this.mutePhase === 'silent' &&
+        this.muteBarIndex >= this.config.trainer.mute.muteBars
+      ) {
+        this.mutePhase = 'play';
+        this.muteBarIndex = 0;
+      }
+      return;
+    }
+
+    if (mode === 'tempo') {
+      if (this.tempoPhase === 'countin') {
+        // Finished the 1-bar count-in; start next practice round (or done if target reached)
+        if (this.config.bpm >= this.config.trainer.tempo.targetBpm) {
+          this.tempoPhase = 'done';
+        } else {
+          this.tempoPhase = 'practice';
+          this.tempoPhaseStartTime = this.nextNoteTime;
+          this.tempoPhaseEndTime = this.nextNoteTime + this.getPracticeSeconds();
+        }
+        return;
+      }
+
+      if (this.tempoPhase === 'practice' && this.nextNoteTime >= this.tempoPhaseEndTime - 0.001) {
+        const nextBpm = this.computeNextBpm();
+        if (nextBpm <= this.config.bpm) {
+          this.tempoPhase = 'done';
+          return;
+        }
+
+        const restSec = this.getRestSeconds();
+        if (restSec <= 0) {
+          // Seamless step-up without rest or count-in
+          this.config.bpm = nextBpm;
+          this.pendingBpmChange = nextBpm;
+          if (nextBpm >= this.config.trainer.tempo.targetBpm) {
+            this.tempoPhase = 'done';
+          } else {
+            this.tempoPhase = 'practice';
+            this.tempoPhaseStartTime = this.nextNoteTime;
+            this.tempoPhaseEndTime = this.nextNoteTime + this.getPracticeSeconds();
+          }
+          return;
+        }
+
+        // Rest with last 1 bar (at new BPM) as audible/visual count-in
+        const oneBarAtNewBpm = (60.0 / nextBpm) * this.config.beatsPerBar;
+        const silentRestSec = Math.max(0, restSec - oneBarAtNewBpm);
+
+        if (silentRestSec <= 0.001) {
+          // Rest duration is <= 1 bar at new BPM: give full 1-bar count-in immediately
+          this.tempoPhase = 'countin';
+          this.config.bpm = nextBpm;
+          this.pendingBpmChange = nextBpm;
+          return;
+        }
+
+        const restStartTime = this.nextNoteTime;
+        this.tempoCountInStartTime = restStartTime + silentRestSec;
+        this.tempoPhaseEndTime = this.tempoCountInStartTime + oneBarAtNewBpm;
+        this.tempoPendingNextBpm = nextBpm;
+        this.tempoPhase = 'rest';
+        this.nextNoteTime = this.tempoCountInStartTime;
+
+        // Queue a visual event at restStartTime to clear active beat & start rest countdown
+        this.visualQueue.push({
+          time: restStartTime,
+          beatIndex: null,
+          subBeatIndex: 0,
+          trainerPhase: 'tempo-rest',
+          phaseEndTime: this.tempoPhaseEndTime,
+          nextBpm,
+          targetBpm: this.config.trainer.tempo.targetBpm,
+        });
+      }
     }
   }
 
   private scheduleNote(beatIndex: number, subBeatIndex: number, time: number): void {
     if (!this.ctx) return;
 
-    this.visualQueue.push({ beatIndex, subBeatIndex, time });
+    const mode = this.config.trainer.mode;
+    const isSilentMuteBar = mode === 'mute' && this.mutePhase === 'silent';
+
+    const visualEvent: ScheduledVisualEvent = {
+      time,
+      beatIndex: isSilentMuteBar ? null : beatIndex,
+      subBeatIndex,
+      trainerPhase: this.getCurrentTrainerPhase(),
+    };
+
+    if (this.pendingBpmChange !== null) {
+      visualEvent.bpmChange = this.pendingBpmChange;
+      this.pendingBpmChange = null;
+    }
+
+    if (mode === 'tempo') {
+      visualEvent.targetBpm = this.config.trainer.tempo.targetBpm;
+      if (this.tempoPhase === 'practice') {
+        visualEvent.phaseEndTime = this.tempoPhaseEndTime;
+        visualEvent.nextBpm = this.computeNextBpm();
+      } else if (this.tempoPhase === 'countin') {
+        visualEvent.nextBpm = this.config.bpm;
+      }
+    } else if (mode === 'mute') {
+      visualEvent.currentBar = this.muteBarIndex + 1;
+      visualEvent.totalBars =
+        this.mutePhase === 'play'
+          ? this.config.trainer.mute.playBars
+          : this.config.trainer.mute.muteBars;
+    }
+
+    this.visualQueue.push(visualEvent);
+
+    if (isSilentMuteBar) return;
 
     const accent: BeatAccent = this.config.accents[beatIndex] ?? 'normal';
     if (accent === 'mute') return;
@@ -151,6 +477,20 @@ export class MetronomeEngine {
 
     const isSubdivision = subBeatIndex > 0;
     this.triggerSound(this.ctx, time, accent, isSubdivision, this.config.soundProfile);
+  }
+
+  private getCurrentTrainerPhase(): TrainerPhase {
+    const mode = this.config.trainer.mode;
+    if (mode === 'tempo') {
+      if (this.tempoPhase === 'practice') return 'tempo-practice';
+      if (this.tempoPhase === 'rest') return 'tempo-rest';
+      if (this.tempoPhase === 'countin') return 'tempo-countin';
+      return 'tempo-done';
+    }
+    if (mode === 'mute') {
+      return this.mutePhase === 'play' ? 'mute-play' : 'mute-silent';
+    }
+    return 'off';
   }
 
   private triggerSound(
@@ -262,22 +602,66 @@ export class MetronomeEngine {
     bodyOsc.stop(time + 0.032);
   }
 
+  private buildStatusFromUiPhase(now: number): TrainerStatus {
+    const status: TrainerStatus = {
+      phase: this.uiPhase.phase,
+      nextBpm: this.uiPhase.nextBpm,
+      targetBpm: this.uiPhase.targetBpm,
+      currentBar: this.uiPhase.currentBar,
+      totalBars: this.uiPhase.totalBars,
+    };
+
+    if (
+      (this.uiPhase.phase === 'tempo-practice' || this.uiPhase.phase === 'tempo-rest') &&
+      this.uiPhase.phaseEndTime !== undefined
+    ) {
+      status.remainingSeconds = Math.max(0, Math.ceil(this.uiPhase.phaseEndTime - now));
+    }
+
+    return status;
+  }
+
+  private emitTrainerStatus(status: TrainerStatus): void {
+    if (areStatusesEqual(this.lastEmittedStatus, status)) return;
+    this.lastEmittedStatus = status;
+    this.callbacks.onTrainerStatus?.(status);
+  }
+
   private drawLoop(): void {
     if (!this.isPlaying || !this.ctx) return;
     const now = this.ctx.currentTime;
-    let latest: ScheduledVisualTick | null = null;
+    let latest: ScheduledVisualEvent | null = null;
+    let pendingBpm: number | null = null;
 
     while (this.visualQueue.length > 0 && this.visualQueue[0].time <= now) {
-      latest = this.visualQueue.shift() ?? null;
+      const ev = this.visualQueue.shift() ?? null;
+      if (!ev) continue;
+      latest = ev;
+      if (ev.bpmChange !== undefined) {
+        pendingBpm = ev.bpmChange;
+      }
+    }
+
+    if (pendingBpm !== null) {
+      this.callbacks.onBpmChange?.(pendingBpm);
     }
 
     if (latest) {
-      this.onTick({
+      this.uiPhase = {
+        phase: latest.trainerPhase,
+        phaseEndTime: latest.phaseEndTime,
+        nextBpm: latest.nextBpm,
+        targetBpm: latest.targetBpm,
+        currentBar: latest.currentBar,
+        totalBars: latest.totalBars,
+      };
+      this.callbacks.onTick({
         beatIndex: latest.beatIndex,
         subBeatIndex: latest.subBeatIndex,
       });
     }
 
+    this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
     this.rafId = window.requestAnimationFrame(() => this.drawLoop());
   }
 }

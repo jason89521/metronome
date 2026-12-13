@@ -6,6 +6,30 @@ export type BeatUnit = 2 | 4 | 8;
 
 export type SoundProfile = 'digital' | 'woodblock' | 'mechanical';
 
+export type TrainerMode = 'off' | 'tempo' | 'mute';
+
+export type TimeUnit = 'sec' | 'min';
+
+export interface TempoTrainerConfig {
+  practiceDuration: number; // 1..999
+  practiceUnit: TimeUnit;
+  restDuration: number; // 0..999 (0 = no rest, seamless step up)
+  restUnit: TimeUnit;
+  bpmStep: number; // 1..50
+  targetBpm: number; // MIN_BPM..MAX_BPM
+}
+
+export interface MuteTrainerConfig {
+  playBars: number; // 1..64
+  muteBars: number; // 1..64
+}
+
+export interface TrainerSettings {
+  mode: TrainerMode;
+  tempo: TempoTrainerConfig;
+  mute: MuteTrainerConfig;
+}
+
 export interface MetronomeSettings {
   bpm: number;
   beatsPerBar: number;
@@ -15,6 +39,7 @@ export interface MetronomeSettings {
   volume: number; // 0 to 1
   muted: boolean;
   soundProfile: SoundProfile;
+  trainer: TrainerSettings;
 }
 
 export type PresetSettings = Omit<MetronomeSettings, 'volume' | 'muted'>;
@@ -32,6 +57,24 @@ export const VALID_UNITS: BeatUnit[] = [2, 4, 8];
 export const VALID_SUBS: Subdivision[] = [1, 2, 3, 4];
 export const VALID_SOUNDS: SoundProfile[] = ['digital', 'woodblock', 'mechanical'];
 export const VALID_ACCENTS: BeatAccent[] = ['accent', 'normal', 'mute'];
+export const VALID_TRAINER_MODES: TrainerMode[] = ['off', 'tempo', 'mute'];
+export const VALID_TIME_UNITS: TimeUnit[] = ['sec', 'min'];
+
+export const DEFAULT_TRAINER_SETTINGS: TrainerSettings = {
+  mode: 'off',
+  tempo: {
+    practiceDuration: 30,
+    practiceUnit: 'sec',
+    restDuration: 10,
+    restUnit: 'sec',
+    bpmStep: 5,
+    targetBpm: MAX_BPM,
+  },
+  mute: {
+    playBars: 3,
+    muteBars: 1,
+  },
+};
 
 export const DEFAULT_SETTINGS: MetronomeSettings = {
   bpm: 80,
@@ -42,6 +85,7 @@ export const DEFAULT_SETTINGS: MetronomeSettings = {
   volume: 0.8,
   muted: false,
   soundProfile: 'digital',
+  trainer: DEFAULT_TRAINER_SETTINGS,
 };
 
 export function normalizeAccents(beatsPerBar: number, existing?: BeatAccent[]): BeatAccent[] {
@@ -62,6 +106,92 @@ export function cycleAccent(current: BeatAccent): BeatAccent {
   return 'accent';
 }
 
+export function cloneTrainerSettings(trainer: TrainerSettings): TrainerSettings {
+  return {
+    mode: trainer.mode,
+    tempo: { ...trainer.tempo },
+    mute: { ...trainer.mute },
+  };
+}
+
+export function sanitizeTrainerSettings(
+  raw: Partial<TrainerSettings> | null | undefined,
+): TrainerSettings {
+  const mode = VALID_TRAINER_MODES.includes(raw?.mode as TrainerMode)
+    ? (raw?.mode as TrainerMode)
+    : DEFAULT_TRAINER_SETTINGS.mode;
+
+  const rawTempo = raw?.tempo;
+  const practiceDuration =
+    typeof rawTempo?.practiceDuration === 'number' && Number.isFinite(rawTempo.practiceDuration)
+      ? Math.min(999, Math.max(1, Math.round(rawTempo.practiceDuration)))
+      : DEFAULT_TRAINER_SETTINGS.tempo.practiceDuration;
+
+  const practiceUnit = VALID_TIME_UNITS.includes(rawTempo?.practiceUnit as TimeUnit)
+    ? (rawTempo?.practiceUnit as TimeUnit)
+    : DEFAULT_TRAINER_SETTINGS.tempo.practiceUnit;
+
+  const restDuration =
+    typeof rawTempo?.restDuration === 'number' && Number.isFinite(rawTempo.restDuration)
+      ? Math.min(999, Math.max(0, Math.round(rawTempo.restDuration)))
+      : DEFAULT_TRAINER_SETTINGS.tempo.restDuration;
+
+  const restUnit = VALID_TIME_UNITS.includes(rawTempo?.restUnit as TimeUnit)
+    ? (rawTempo?.restUnit as TimeUnit)
+    : DEFAULT_TRAINER_SETTINGS.tempo.restUnit;
+
+  const bpmStep =
+    typeof rawTempo?.bpmStep === 'number' && Number.isFinite(rawTempo.bpmStep)
+      ? Math.min(50, Math.max(1, Math.round(rawTempo.bpmStep)))
+      : DEFAULT_TRAINER_SETTINGS.tempo.bpmStep;
+
+  const targetBpm =
+    typeof rawTempo?.targetBpm === 'number' && Number.isFinite(rawTempo.targetBpm)
+      ? Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(rawTempo.targetBpm)))
+      : DEFAULT_TRAINER_SETTINGS.tempo.targetBpm;
+
+  const rawMute = raw?.mute;
+  const playBars =
+    typeof rawMute?.playBars === 'number' && Number.isFinite(rawMute.playBars)
+      ? Math.min(64, Math.max(1, Math.round(rawMute.playBars)))
+      : DEFAULT_TRAINER_SETTINGS.mute.playBars;
+
+  const muteBars =
+    typeof rawMute?.muteBars === 'number' && Number.isFinite(rawMute.muteBars)
+      ? Math.min(64, Math.max(1, Math.round(rawMute.muteBars)))
+      : DEFAULT_TRAINER_SETTINGS.mute.muteBars;
+
+  return {
+    mode,
+    tempo: {
+      practiceDuration,
+      practiceUnit,
+      restDuration,
+      restUnit,
+      bpmStep,
+      targetBpm,
+    },
+    mute: {
+      playBars,
+      muteBars,
+    },
+  };
+}
+
+export function areTrainerSettingsEqual(a: TrainerSettings, b: TrainerSettings): boolean {
+  return (
+    a.mode === b.mode &&
+    a.tempo.practiceDuration === b.tempo.practiceDuration &&
+    a.tempo.practiceUnit === b.tempo.practiceUnit &&
+    a.tempo.restDuration === b.tempo.restDuration &&
+    a.tempo.restUnit === b.tempo.restUnit &&
+    a.tempo.bpmStep === b.tempo.bpmStep &&
+    a.tempo.targetBpm === b.tempo.targetBpm &&
+    a.mute.playBars === b.mute.playBars &&
+    a.mute.muteBars === b.mute.muteBars
+  );
+}
+
 export function extractPresetSettings(settings: MetronomeSettings): PresetSettings {
   return {
     bpm: settings.bpm,
@@ -70,6 +200,7 @@ export function extractPresetSettings(settings: MetronomeSettings): PresetSettin
     accents: [...settings.accents],
     subdivision: settings.subdivision,
     soundProfile: settings.soundProfile,
+    trainer: cloneTrainerSettings(settings.trainer),
   };
 }
 
@@ -80,7 +211,8 @@ export function arePresetSettingsEqual(a: PresetSettings, b: PresetSettings): bo
     a.beatUnit !== b.beatUnit ||
     a.subdivision !== b.subdivision ||
     a.soundProfile !== b.soundProfile ||
-    a.accents.length !== b.accents.length
+    a.accents.length !== b.accents.length ||
+    !areTrainerSettingsEqual(a.trainer, b.trainer)
   ) {
     return false;
   }
@@ -118,6 +250,8 @@ export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | und
     ? (raw?.soundProfile as SoundProfile)
     : DEFAULT_SETTINGS.soundProfile;
 
+  const trainer = sanitizeTrainerSettings(raw?.trainer);
+
   return {
     bpm,
     beatsPerBar,
@@ -125,6 +259,7 @@ export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | und
     accents,
     subdivision,
     soundProfile,
+    trainer,
   };
 }
 

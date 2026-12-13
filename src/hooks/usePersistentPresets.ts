@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  arePresetSettingsEqual,
   sanitizePresetSettings,
   type MetronomePreset,
   type PresetSettings,
@@ -19,7 +20,7 @@ function generateId(): string {
   return `preset-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function loadPresetsState(): StoredPresetsState {
+function loadPresetsState(initialSettings?: PresetSettings): StoredPresetsState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { presets: [], activePresetId: null };
@@ -45,10 +46,18 @@ function loadPresetsState(): StoredPresetsState {
       }
     }
 
-    const activePresetId =
+    let activePresetId =
       typeof parsed.activePresetId === 'string' && seenIds.has(parsed.activePresetId)
         ? parsed.activePresetId
         : null;
+
+    // On app reopen, clear activePresetId if saved settings drifted from the preset
+    if (activePresetId && initialSettings) {
+      const matched = presets.find((p) => p.id === activePresetId);
+      if (!matched || !arePresetSettingsEqual(initialSettings, matched.settings)) {
+        activePresetId = null;
+      }
+    }
 
     return { presets, activePresetId };
   } catch {
@@ -56,8 +65,8 @@ function loadPresetsState(): StoredPresetsState {
   }
 }
 
-export function usePersistentPresets() {
-  const [state, setState] = useState<StoredPresetsState>(loadPresetsState);
+export function usePersistentPresets(initialSettings?: PresetSettings) {
+  const [state, setState] = useState<StoredPresetsState>(() => loadPresetsState(initialSettings));
 
   useEffect(() => {
     try {

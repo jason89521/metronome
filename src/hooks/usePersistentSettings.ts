@@ -4,6 +4,7 @@ import {
   MAX_BPM,
   MIN_BPM,
   normalizeAccents,
+  sanitizeTrainerSettings,
   type BeatAccent,
   type BeatUnit,
   type MetronomeSettings,
@@ -58,6 +59,8 @@ function loadSettings(): MetronomeSettings {
       ? (parsed.soundProfile as SoundProfile)
       : DEFAULT_SETTINGS.soundProfile;
 
+    const trainer = sanitizeTrainerSettings(parsed.trainer);
+
     return {
       bpm,
       beatsPerBar,
@@ -67,6 +70,7 @@ function loadSettings(): MetronomeSettings {
       volume,
       muted,
       soundProfile,
+      trainer,
     };
   } catch {
     return DEFAULT_SETTINGS;
