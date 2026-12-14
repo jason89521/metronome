@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface TopBarProps {
   volume: number;
@@ -36,34 +36,32 @@ export function TopBar({
 
   return (
     <header className="grid grid-cols-[1fr_auto_1fr] items-center bg-[#2b2b2b] px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 border-b-2 border-[#a6ff1a]">
-      {/* Left: Collapsible volume trigger + Radix UI popover */}
+      {/* Left: Collapsible volume trigger + shadcn/ui popover */}
       <div className="flex items-center justify-start">
         <Popover open={isOpen} onOpenChange={setIsOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label="音量控制"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition active:scale-90 ${
-                isOpen
-                  ? 'border-[#a6ff1a] bg-[#363636] text-[#a6ff1a]'
-                  : isSilent
-                    ? 'border-[#ff5c5c]/70 text-[#ff5c5c] hover:border-[#ff5c5c]'
-                    : 'border-[#8a8a8a]/70 text-[#cfcfcf] hover:border-[#a6ff1a] hover:text-[#a6ff1a]'
-              }`}
-            >
-              {isSilent ? (
-                <VolumeX className="h-4 w-4 text-[#ff5c5c]" strokeWidth={1.8} />
-              ) : (
-                <Volume2 className="h-4 w-4" strokeWidth={1.8} />
-              )}
-            </button>
+          <PopoverTrigger
+            type="button"
+            aria-label="音量控制"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition active:scale-90 ${
+              isOpen
+                ? 'border-[#a6ff1a] bg-[#363636] text-[#a6ff1a]'
+                : isSilent
+                  ? 'border-[#ff5c5c]/70 text-[#ff5c5c] hover:border-[#ff5c5c]'
+                  : 'border-[#8a8a8a]/70 text-[#cfcfcf] hover:border-[#a6ff1a] hover:text-[#a6ff1a]'
+            }`}
+          >
+            {isSilent ? (
+              <VolumeX className="h-4 w-4 text-[#ff5c5c]" strokeWidth={1.8} />
+            ) : (
+              <Volume2 className="h-4 w-4" strokeWidth={1.8} />
+            )}
           </PopoverTrigger>
 
           <PopoverContent
             align="start"
             sideOffset={10}
             aria-label="音量調整"
-            className="flex items-center gap-3 px-3 py-2"
+            className="w-auto flex-row items-center gap-3 rounded-2xl border border-[#4a4a4a] bg-[#262626] px-3 py-2 text-[#e8e8e8] shadow-[0_12px_32px_rgba(0,0,0,0.6)] ring-0"
           >
             <button
               type="button"
