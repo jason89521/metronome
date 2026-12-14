@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
+import type { UpdateCheckStatus } from '../hooks/usePwaUpdate';
 import {
   MAX_BPM,
   MIN_BPM,
@@ -265,16 +266,51 @@ export function SubdivisionSheet({
 interface SettingsSheetProps {
   open: boolean;
   soundProfile: SoundProfile;
+  appVersion: string;
+  needRefresh: boolean;
+  updateCheckStatus: UpdateCheckStatus;
+  isUpdating: boolean;
   onSelectSound: (profile: SoundProfile) => void;
+  onCheckUpdate: () => void;
+  onApplyUpdate: () => void;
   onClose: () => void;
+}
+
+function getUpdateStatusLabel(status: UpdateCheckStatus, needRefresh: boolean): string {
+  if (needRefresh || status === 'update-available') {
+    return '有新版本可用，點擊即可套用';
+  }
+  switch (status) {
+    case 'checking':
+      return '正在檢查更新…';
+    case 'up-to-date':
+      return '已是最新版本';
+    case 'offline':
+      return '目前離線，無法檢查更新';
+    case 'unsupported':
+      return '目前環境未啟用離線更新';
+    case 'error':
+      return '檢查失敗，請稍後再試';
+    default:
+      return '切回前景時會自動檢查更新';
+  }
 }
 
 export function SettingsSheet({
   open,
   soundProfile,
+  appVersion,
+  needRefresh,
+  updateCheckStatus,
+  isUpdating,
   onSelectSound,
+  onCheckUpdate,
+  onApplyUpdate,
   onClose,
 }: SettingsSheetProps) {
+  const isChecking = updateCheckStatus === 'checking';
+  const statusLabel = getUpdateStatusLabel(updateCheckStatus, needRefresh);
+
   return (
     <BottomSheet open={open} title="音色與設定" onClose={onClose}>
       <div className="flex flex-col gap-5">
@@ -302,6 +338,53 @@ export function SettingsSheet({
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-2.5 text-xs text-[#9e9e9e]">版本與更新</p>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#454545] bg-[#303030] px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium tabular-nums text-[#e8e8e8]">
+                v{appVersion}
+              </div>
+              <div
+                aria-live="polite"
+                className={`mt-0.5 text-xs ${
+                  needRefresh ? 'text-[#a6ff1a]' : 'text-[#9e9e9e]'
+                }`}
+              >
+                {statusLabel}
+              </div>
+            </div>
+
+            {needRefresh ? (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={onApplyUpdate}
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#a6ff1a] px-3.5 py-2 text-xs font-semibold text-[#1b1b1b] transition active:scale-95 hover:bg-[#b8ff47] disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`}
+                  strokeWidth={2}
+                />
+                <span>{isUpdating ? '更新中…' : '立即更新'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isChecking}
+                onClick={onCheckUpdate}
+                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#525252] bg-[#242424] px-3.5 py-2 text-xs font-medium text-[#d6d6d6] transition active:scale-95 hover:border-[#a6ff1a] hover:text-[#a6ff1a] disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isChecking ? 'animate-spin' : ''}`}
+                  strokeWidth={1.8}
+                />
+                <span>{isChecking ? '檢查中…' : '檢查更新'}</span>
+              </button>
+            )}
           </div>
         </div>
 

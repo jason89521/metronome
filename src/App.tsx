@@ -18,8 +18,10 @@ import {
 import { TimerSheet } from './components/TimerSheet';
 import { TopBar } from './components/TopBar';
 import { TrainerSheet } from './components/TrainerSheet';
+import { UpdateBanner } from './components/UpdateBanner';
 import { usePersistentPresets } from './hooks/usePersistentPresets';
 import { usePersistentSettings } from './hooks/usePersistentSettings';
+import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
   arePresetSettingsEqual,
@@ -66,6 +68,16 @@ export default function App() {
   const [timerStatus, setTimerStatus] = useState<TimerStatus>({ mode: 'off' });
   const [timerCompleted, setTimerCompleted] = useState(false);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
+  const {
+    appVersion,
+    needRefresh,
+    showUpdateBanner,
+    checkStatus: updateCheckStatus,
+    isUpdating,
+    checkForUpdate,
+    applyUpdate,
+    dismissPrompt,
+  } = usePwaUpdate();
 
   const isActivePresetModified = useMemo(() => {
     if (!activePreset) return false;
@@ -293,14 +305,31 @@ export default function App() {
     [settings, updatePresetSettings],
   );
 
+  const handleApplyUpdate = useCallback(() => {
+    void applyUpdate(() => {
+      engineRef.current?.stop();
+      setIsPlaying(false);
+      setActiveBeat(null);
+    });
+  }, [applyUpdate]);
+
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#1b1b1b]">
       <TopBar
         volume={settings.volume}
         muted={settings.muted}
+        hasUpdate={needRefresh}
         onVolumeChange={handleVolumeChange}
         onToggleMute={handleToggleMute}
         onOpenSettings={() => setActiveSheet('settings')}
+      />
+
+      <UpdateBanner
+        open={showUpdateBanner}
+        suppressed={activeSheet !== 'none'}
+        isUpdating={isUpdating}
+        onApplyUpdate={handleApplyUpdate}
+        onDismiss={dismissPrompt}
       />
 
       <BeatIndicators
@@ -395,7 +424,15 @@ export default function App() {
       <SettingsSheet
         open={activeSheet === 'settings'}
         soundProfile={settings.soundProfile}
+        appVersion={appVersion}
+        needRefresh={needRefresh}
+        updateCheckStatus={updateCheckStatus}
+        isUpdating={isUpdating}
         onSelectSound={handleSelectSound}
+        onCheckUpdate={() => {
+          void checkForUpdate();
+        }}
+        onApplyUpdate={handleApplyUpdate}
         onClose={() => setActiveSheet('none')}
       />
     </div>

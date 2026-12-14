@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 interface TopBarProps {
   volume: number;
   muted: boolean;
+  hasUpdate?: boolean;
   onVolumeChange: (volume: number) => void;
   onToggleMute: () => void;
   onOpenSettings: () => void;
@@ -13,6 +14,7 @@ interface TopBarProps {
 export function TopBar({
   volume,
   muted,
+  hasUpdate = false,
   onVolumeChange,
   onToggleMute,
   onOpenSettings,
@@ -151,10 +153,16 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenSettings}
-          aria-label="開啟設定"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#8a8a8a]/70 text-[#cfcfcf] transition active:scale-90 hover:border-[#a6ff1a] hover:text-[#a6ff1a]"
+          aria-label={hasUpdate ? '開啟設定（有新版本可用）' : '開啟設定'}
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#8a8a8a]/70 text-[#cfcfcf] transition active:scale-90 hover:border-[#a6ff1a] hover:text-[#a6ff1a]"
         >
           <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />
+          {hasUpdate && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#a6ff1a] ring-2 ring-[#2b2b2b]"
+            />
+          )}
         </button>
       </div>
     </header>
