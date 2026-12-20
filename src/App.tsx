@@ -26,7 +26,6 @@ import {
   type MetronomePreset,
   MIN_BPM,
   normalizeAccents,
-  type SoundProfile,
   type Subdivision,
   type TimerSettings,
   type TrainerSettings,
@@ -85,7 +84,6 @@ export default function App() {
     trainerCompleted,
     togglePlay,
     stop,
-    previewSound,
     clearTimerCompleted,
     clearTrainerCompleted,
   } = useMetronomeEngine(settings, setBpm);
@@ -203,14 +201,6 @@ export default function App() {
       setSettings((prev) => ({ ...prev, subdivision }));
     },
     [setSettings],
-  );
-
-  const handleSelectSound = useCallback(
-    (soundProfile: SoundProfile) => {
-      setSettings((prev) => ({ ...prev, soundProfile }));
-      previewSound(soundProfile);
-    },
-    [previewSound, setSettings],
   );
 
   const handleTrainerChange = useCallback(
@@ -396,12 +386,10 @@ export default function App() {
 
       <SettingsSheet
         open={activeSheet === 'settings'}
-        soundProfile={settings.soundProfile}
         appVersion={appVersion}
         needRefresh={needRefresh}
         updateCheckStatus={updateCheckStatus}
         isUpdating={isUpdating}
-        onSelectSound={handleSelectSound}
         onCheckUpdate={() => {
           void checkForUpdate();
         }}

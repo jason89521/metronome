@@ -4,8 +4,6 @@ export type Subdivision = 1 | 2 | 3 | 4;
 
 export type BeatUnit = 2 | 4 | 8;
 
-export type SoundProfile = 'digital' | 'woodblock' | 'mechanical';
-
 export type TrainerMode = 'off' | 'tempo' | 'mute';
 
 export type TimerMode = 'off' | 'bars' | 'time';
@@ -67,7 +65,6 @@ export interface MetronomeSettings {
   subdivision: Subdivision;
   volume: number; // 0 to 1
   muted: boolean;
-  soundProfile: SoundProfile;
   trainer: TrainerSettings;
   timer: TimerSettings;
   chordCycle: ChordCycleSettings;
@@ -86,7 +83,6 @@ export const MAX_BPM = 300;
 
 export const VALID_UNITS: BeatUnit[] = [2, 4, 8];
 export const VALID_SUBS: Subdivision[] = [1, 2, 3, 4];
-export const VALID_SOUNDS: SoundProfile[] = ['digital', 'woodblock', 'mechanical'];
 export const VALID_ACCENTS: BeatAccent[] = ['accent', 'normal', 'mute'];
 export const VALID_TRAINER_MODES: TrainerMode[] = ['off', 'tempo', 'mute'];
 export const VALID_TIMER_MODES: TimerMode[] = ['off', 'bars', 'time'];
@@ -146,7 +142,6 @@ export const DEFAULT_SETTINGS: MetronomeSettings = {
   subdivision: 1,
   volume: 0.8,
   muted: false,
-  soundProfile: 'digital',
   trainer: DEFAULT_TRAINER_SETTINGS,
   timer: DEFAULT_TIMER_SETTINGS,
   chordCycle: DEFAULT_CHORD_CYCLE_SETTINGS,
@@ -394,7 +389,6 @@ export function clonePresetSettings(preset: PresetSettings): PresetSettings {
     beatUnit: preset.beatUnit,
     accents: [...preset.accents],
     subdivision: preset.subdivision,
-    soundProfile: preset.soundProfile,
     trainer: cloneTrainerSettings(preset.trainer),
     timer: cloneTimerSettings(preset.timer),
     chordCycle: cloneChordCycleSettings(preset.chordCycle),
@@ -422,7 +416,6 @@ export function arePresetSettingsEqual(a: PresetSettings, b: PresetSettings): bo
     a.beatsPerBar !== b.beatsPerBar ||
     a.beatUnit !== b.beatUnit ||
     a.subdivision !== b.subdivision ||
-    a.soundProfile !== b.soundProfile ||
     a.accents.length !== b.accents.length ||
     !areTrainerSettingsEqual(a.trainer, b.trainer) ||
     !areTimerSettingsEqual(a.timer, b.timer) ||
@@ -462,10 +455,6 @@ export function sanitizePresetSettings(
     ? (raw?.subdivision as Subdivision)
     : DEFAULT_SETTINGS.subdivision;
 
-  const soundProfile = VALID_SOUNDS.includes(raw?.soundProfile as SoundProfile)
-    ? (raw?.soundProfile as SoundProfile)
-    : DEFAULT_SETTINGS.soundProfile;
-
   const trainer = sanitizeTrainerSettings(raw?.trainer);
   const timer = sanitizeTimerSettings(raw?.timer);
   const chordCycle = sanitizeChordCycleSettings(raw?.chordCycle);
@@ -476,7 +465,6 @@ export function sanitizePresetSettings(
     beatUnit,
     accents,
     subdivision,
-    soundProfile,
     trainer,
     timer,
     chordCycle,
@@ -501,12 +489,6 @@ export function sanitizeMetronomeSettings(
     muted,
   };
 }
-
-export const SOUND_OPTIONS: { id: SoundProfile; label: string; description: string }[] = [
-  { id: 'digital', label: '電子聲 Digital', description: '清脆俐落的電子節拍聲' },
-  { id: 'woodblock', label: '木魚聲 Woodblock', description: '溫潤不刺耳的木質敲擊聲' },
-  { id: 'mechanical', label: '機械聲 Mechanical', description: '傳統鐘擺節拍器的咔噠聲' },
-];
 
 export const SUBDIVISION_OPTIONS: { value: Subdivision; label: string; shortLabel: string }[] = [
   { value: 1, label: '四分音符（每拍 1 響）', shortLabel: '1' },

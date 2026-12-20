@@ -1,12 +1,10 @@
-import { Check, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { UpdateCheckStatus } from '../hooks/usePwaUpdate';
 import {
   type BeatUnit,
   MAX_BPM,
   MIN_BPM,
-  SOUND_OPTIONS,
-  type SoundProfile,
   SUBDIVISION_OPTIONS,
   type Subdivision,
 } from '../types/metronome';
@@ -267,12 +265,10 @@ export function SubdivisionSheet({
 
 interface SettingsSheetProps {
   open: boolean;
-  soundProfile: SoundProfile;
   appVersion: string;
   needRefresh: boolean;
   updateCheckStatus: UpdateCheckStatus;
   isUpdating: boolean;
-  onSelectSound: (profile: SoundProfile) => void;
   onCheckUpdate: () => void;
   onApplyUpdate: () => void;
   onClose: () => void;
@@ -300,12 +296,10 @@ function getUpdateStatusLabel(status: UpdateCheckStatus, needRefresh: boolean): 
 
 export function SettingsSheet({
   open,
-  soundProfile,
   appVersion,
   needRefresh,
   updateCheckStatus,
   isUpdating,
-  onSelectSound,
   onCheckUpdate,
   onApplyUpdate,
   onClose,
@@ -314,35 +308,8 @@ export function SettingsSheet({
   const statusLabel = getUpdateStatusLabel(updateCheckStatus, needRefresh);
 
   return (
-    <BottomSheet open={open} title="音色與設定" onClose={onClose}>
+    <BottomSheet open={open} title="設定" onClose={onClose}>
       <div className="flex flex-col gap-5">
-        <div>
-          <p className="mb-2.5 text-xs text-muted-foreground">節拍音色（點擊可即時試聽）</p>
-          <div className="flex flex-col gap-2">
-            {SOUND_OPTIONS.map((option) => {
-              const active = option.id === soundProfile;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() => onSelectSound(option.id)}
-                  className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition active:scale-[0.98] ${
-                    active
-                      ? 'border-primary bg-primary/12 text-white'
-                      : 'border-border-subtle bg-secondary text-foreground-secondary hover:border-border-strong'
-                  }`}
-                >
-                  <div>
-                    <div className="text-sm font-medium">{option.label}</div>
-                    <div className="text-xs text-muted-foreground">{option.description}</div>
-                  </div>
-                  {active && <Check className="h-5 w-5 shrink-0 text-primary" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         <div>
           <p className="mb-2.5 text-xs text-muted-foreground">版本與更新</p>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-secondary px-4 py-3">

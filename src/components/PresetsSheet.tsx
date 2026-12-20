@@ -1,7 +1,7 @@
 import { Check, Pencil, Plus, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getMovementShortLabel, getTemplateShortLabel } from '../lib/chordCycle';
-import type { BeatAccent, MetronomePreset, SoundProfile, Subdivision } from '../types/metronome';
+import type { BeatAccent, MetronomePreset, Subdivision } from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
 
 interface PresetsSheetProps {
@@ -18,12 +18,6 @@ interface PresetsSheetProps {
   onResetSettings: () => void;
   onClose: () => void;
 }
-
-const SOUND_SHORT_LABEL: Record<SoundProfile, string> = {
-  digital: '電子',
-  woodblock: '木魚',
-  mechanical: '機械',
-};
 
 const SUBDIVISION_SHORT_LABEL: Record<Subdivision, string> = {
   1: '四分',
@@ -193,7 +187,7 @@ export function PresetsSheet({
               <p className="text-sm text-foreground-secondary">尚未儲存任何預設</p>
               <p className="mt-1 text-xs leading-relaxed text-foreground-subtle">
                 將目前的
-                BPM、拍號、重音、切分、音色、練習模式與計時設定命名儲存後，即可隨時一鍵切換。
+                BPM、拍號、重音、切分、練習模式、計時與轉調設定命名儲存後，即可隨時一鍵切換。
               </p>
             </div>
           ) : (
@@ -290,8 +284,6 @@ export function PresetsSheet({
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{SUBDIVISION_SHORT_LABEL[preset.settings.subdivision]}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{SOUND_SHORT_LABEL[preset.settings.soundProfile]}</span>
                         {preset.settings.trainer.mode === 'tempo' && (
                           <>
                             <span aria-hidden="true">·</span>

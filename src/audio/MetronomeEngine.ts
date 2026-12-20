@@ -8,13 +8,12 @@ import {
   cloneTrainerSettings,
   getTimerTotalSeconds,
   MAX_BPM,
-  type SoundProfile,
   type Subdivision,
   type TimerMode,
   type TimerSettings,
   type TrainerSettings,
 } from '../types/metronome';
-import { createNoiseBuffer, triggerMetronomeSound } from './soundSynth';
+import { triggerMetronomeSound } from './soundSynth';
 
 export interface EngineConfig {
   bpm: number;
@@ -23,7 +22,6 @@ export interface EngineConfig {
   subdivision: Subdivision;
   volume: number;
   muted: boolean;
-  soundProfile: SoundProfile;
   trainer: TrainerSettings;
   timer: TimerSettings;
   chordCycle: ChordCycleSettings;
@@ -163,7 +161,6 @@ function areChordStatusesEqual(a: ChordCycleStatus | null, b: ChordCycleStatus |
 
 export class MetronomeEngine {
   private ctx: AudioContext | null = null;
-  private noiseBuffer: AudioBuffer | null = null;
   private isPlaying = false;
   private config: EngineConfig;
   private lastExternalBpm: number;
@@ -522,7 +519,6 @@ export class MetronomeEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
-      this.noiseBuffer = createNoiseBuffer(this.ctx);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -589,20 +585,6 @@ export class MetronomeEngine {
     if (!this.isPlaying) return;
     this.stop();
     this.callbacks.onTrainerComplete?.();
-  }
-
-  public previewSound(profile: SoundProfile): void {
-    const ctx = this.ensureContext();
-    const t = ctx.currentTime + 0.01;
-    triggerMetronomeSound({
-      ctx,
-      time: t,
-      accent: 'accent',
-      isSubdivision: false,
-      profile,
-      volume: this.config.volume,
-      noiseBuffer: this.noiseBuffer,
-    });
   }
 
   public dispose(): void {
@@ -861,9 +843,7 @@ export class MetronomeEngine {
       time,
       accent,
       isSubdivision,
-      profile: this.config.soundProfile,
       volume: this.config.volume,
-      noiseBuffer: this.noiseBuffer,
     });
   }
 

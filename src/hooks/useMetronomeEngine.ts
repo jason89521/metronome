@@ -5,7 +5,7 @@ import {
   type TimerStatus,
   type TrainerStatus,
 } from '../audio/MetronomeEngine';
-import type { MetronomeSettings, SoundProfile } from '../types/metronome';
+import type { MetronomeSettings } from '../types/metronome';
 import { useWakeLock } from './useWakeLock';
 
 export function useMetronomeEngine(
@@ -88,10 +88,6 @@ export function useMetronomeEngine(
     setActiveBeat(null);
   }, []);
 
-  const previewSound = useCallback((profile: SoundProfile) => {
-    engineRef.current?.previewSound(profile);
-  }, []);
-
   const clearTimerCompleted = useCallback(() => {
     setTimerCompleted(false);
   }, []);
@@ -110,7 +106,6 @@ export function useMetronomeEngine(
     trainerCompleted,
     togglePlay,
     stop,
-    previewSound,
     clearTimerCompleted,
     clearTrainerCompleted,
   };
