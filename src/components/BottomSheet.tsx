@@ -25,7 +25,7 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
     >
       <DialogContent
         showCloseButton={false}
-        className="top-auto right-0 bottom-0 left-0 max-h-[85dvh] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto overscroll-contain rounded-t-[20px] rounded-b-none border-t border-border bg-card p-0 text-foreground shadow-[0_-12px_40px_rgba(0,0,0,0.65)] ring-0 sm:max-w-[440px] min-[520px]:right-auto min-[520px]:bottom-6 min-[520px]:left-1/2 min-[520px]:max-w-[440px] min-[520px]:-translate-x-1/2 min-[520px]:rounded-[20px] min-[520px]:border"
+        className="top-auto right-0 bottom-0 left-0 max-h-[85dvh] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto overscroll-contain rounded-t-[20px] rounded-b-none border-t border-border bg-card p-0 text-foreground shadow-[0_-12px_40px_rgba(0,0,0,0.65)] ring-0 transition-[translate,opacity] duration-200 ease-out data-open:animate-none data-closed:animate-none data-starting-style:translate-y-6 data-starting-style:opacity-0 data-ending-style:translate-y-4 data-ending-style:opacity-0 motion-reduce:transition-none sm:max-w-[440px] min-[520px]:right-auto min-[520px]:bottom-6 min-[520px]:left-1/2 min-[520px]:max-w-[440px] min-[520px]:-translate-x-1/2 min-[520px]:rounded-[20px] min-[520px]:border"
       >
         <div className="flex flex-col px-5 pt-4 pb-[max(env(safe-area-inset-bottom),1.5rem)]">
           <DialogHeader className="mb-4 flex-row items-center justify-between gap-2">

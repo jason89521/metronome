@@ -2,6 +2,7 @@ import { Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { TimerMode, TimerSettings } from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
+import { CollapsiblePanel } from './CollapsiblePanel';
 
 interface TimerSheetProps {
   open: boolean;
@@ -153,109 +154,112 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
           })}
         </div>
 
-        {timer.mode === 'off' && (
-          <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-6 text-center">
-            <p className="text-sm text-foreground-secondary">目前未啟用計時結束</p>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              可設定播放指定「小節數」或「時間（分／秒）」後自動停止，並可與練習模式同時搭配使用。
-            </p>
-          </div>
-        )}
-
-        {timer.mode === 'bars' && (
-          <div className="flex flex-col gap-3">
-            <StepperRow
-              label="目標小節數"
-              value={timer.bars}
-              min={1}
-              max={999}
-              unitSuffix="小節"
-              onChange={(bars) => onChangeTimer({ ...timer, bars })}
-            />
-
-            <div className="grid grid-cols-5 gap-1.5">
-              {BAR_PRESETS.map((bars) => {
-                const active = timer.bars === bars;
-                return (
-                  <button
-                    key={bars}
-                    type="button"
-                    onClick={() => onChangeTimer({ ...timer, bars })}
-                    className={`rounded-lg border py-1.5 text-xs font-medium tabular-nums transition active:scale-95 ${
-                      active
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong hover:text-white'
-                    }`}
-                  >
-                    {bars} 小節
-                  </button>
-                );
-              })}
+        <div>
+          <CollapsiblePanel open={timer.mode === 'off'}>
+            <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-6 text-center">
+              <p className="text-sm text-foreground-secondary">目前未啟用計時結束</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                可設定播放指定「小節數」或「時間（分／秒）」後自動停止，並可與練習模式同時搭配使用。
+              </p>
             </div>
+          </CollapsiblePanel>
 
-            <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-              播放滿 <span className="text-primary">{timer.bars} 小節</span> 後自動停止播放。
-            </div>
-          </div>
-        )}
-
-        {timer.mode === 'time' && (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-2.5">
+          <CollapsiblePanel open={timer.mode === 'bars'}>
+            <div className="flex flex-col gap-3">
               <StepperRow
-                label="分鐘"
-                value={timer.minutes}
-                min={0}
-                max={99}
-                unitSuffix="分"
-                onChange={handleMinutesChange}
+                label="目標小節數"
+                value={timer.bars}
+                min={1}
+                max={999}
+                unitSuffix="小節"
+                onChange={(bars) => onChangeTimer({ ...timer, bars })}
               />
 
-              <StepperRow
-                label="秒數"
-                value={timer.seconds}
-                min={timer.minutes === 0 ? 1 : 0}
-                max={59}
-                unitSuffix="秒"
-                onChange={handleSecondsChange}
-              />
-            </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {BAR_PRESETS.map((bars) => {
+                  const active = timer.bars === bars;
+                  return (
+                    <button
+                      key={bars}
+                      type="button"
+                      onClick={() => onChangeTimer({ ...timer, bars })}
+                      className={`rounded-lg border py-1.5 text-xs font-medium tabular-nums transition active:scale-95 ${
+                        active
+                          ? 'border-primary bg-primary/15 text-primary'
+                          : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong hover:text-white'
+                      }`}
+                    >
+                      {bars} 小節
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div className="grid grid-cols-5 gap-1.5">
-              {TIME_PRESETS.map((preset) => {
-                const active = timer.minutes === preset.minutes && timer.seconds === preset.seconds;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() =>
-                      onChangeTimer({
-                        ...timer,
-                        minutes: preset.minutes,
-                        seconds: preset.seconds,
-                      })
-                    }
-                    className={`rounded-lg border py-1.5 text-xs font-medium tabular-nums transition active:scale-95 ${
-                      active
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong hover:text-white'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
+              <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                播放滿 <span className="text-primary">{timer.bars} 小節</span> 後自動停止播放。
+              </div>
             </div>
+          </CollapsiblePanel>
 
-            <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-              倒數{' '}
-              <span className="text-primary">
-                {formatDurationSummary(timer.minutes, timer.seconds)}
-              </span>{' '}
-              歸零後，待當下小節完整播完即自動停止（若於休息中歸零則直接結束）。
+          <CollapsiblePanel open={timer.mode === 'time'}>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
+                <StepperRow
+                  label="分鐘"
+                  value={timer.minutes}
+                  min={0}
+                  max={99}
+                  unitSuffix="分"
+                  onChange={handleMinutesChange}
+                />
+
+                <StepperRow
+                  label="秒數"
+                  value={timer.seconds}
+                  min={timer.minutes === 0 ? 1 : 0}
+                  max={59}
+                  unitSuffix="秒"
+                  onChange={handleSecondsChange}
+                />
+              </div>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {TIME_PRESETS.map((preset) => {
+                  const active =
+                    timer.minutes === preset.minutes && timer.seconds === preset.seconds;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        onChangeTimer({
+                          ...timer,
+                          minutes: preset.minutes,
+                          seconds: preset.seconds,
+                        })
+                      }
+                      className={`rounded-lg border py-1.5 text-xs font-medium tabular-nums transition active:scale-95 ${
+                        active
+                          ? 'border-primary bg-primary/15 text-primary'
+                          : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong hover:text-white'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                倒數{' '}
+                <span className="text-primary">
+                  {formatDurationSummary(timer.minutes, timer.seconds)}
+                </span>{' '}
+                歸零後，待當下小節完整播完即自動停止（若於休息中歸零則直接結束）。
+              </div>
             </div>
-          </div>
-        )}
+          </CollapsiblePanel>
+        </div>
       </div>
     </BottomSheet>
   );
