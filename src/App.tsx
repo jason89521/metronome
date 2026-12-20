@@ -1,10 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  type ChordCycleStatus,
-  MetronomeEngine,
-  type TimerStatus,
-  type TrainerStatus,
-} from './audio/MetronomeEngine';
 import { BeatIndicators } from './components/BeatIndicators';
 import { BottomBar } from './components/BottomBar';
 import { ChordCycleSheet } from './components/ChordCycleSheet';
@@ -16,17 +10,15 @@ import { TimerSheet } from './components/TimerSheet';
 import { TopBar } from './components/TopBar';
 import { TrainerSheet } from './components/TrainerSheet';
 import { UpdateBanner } from './components/UpdateBanner';
+import { useMetronomeEngine } from './hooks/useMetronomeEngine';
 import { usePersistentPresets } from './hooks/usePersistentPresets';
 import { usePersistentSettings } from './hooks/usePersistentSettings';
 import { usePwaUpdate } from './hooks/usePwaUpdate';
-import { useWakeLock } from './hooks/useWakeLock';
 import {
+  applyPresetSettings,
   arePresetSettingsEqual,
   type BeatUnit,
   type ChordCycleSettings,
-  cloneChordCycleSettings,
-  cloneTimerSettings,
-  cloneTrainerSettings,
   cycleAccent,
   extractPresetSettings,
   MAX_BPM,
@@ -62,12 +54,6 @@ export default function App() {
     renamePreset,
     deletePreset,
   } = usePersistentPresets(extractPresetSettings(settings));
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [activeBeat, setActiveBeat] = useState<number | null>(null);
-  const [trainerStatus, setTrainerStatus] = useState<TrainerStatus>({ phase: 'off' });
-  const [timerStatus, setTimerStatus] = useState<TimerStatus>({ mode: 'off' });
-  const [chordCycleStatus, setChordCycleStatus] = useState<ChordCycleStatus | null>(null);
-  const [timerCompleted, setTimerCompleted] = useState(false);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
   const {
     appVersion,
@@ -80,69 +66,33 @@ export default function App() {
     dismissPrompt,
   } = usePwaUpdate();
 
+  const setBpm = useCallback(
+    (nextBpm: number) => {
+      const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(nextBpm)));
+      setSettings((prev) => (prev.bpm === clamped ? prev : { ...prev, bpm: clamped }));
+    },
+    [setSettings],
+  );
+
+  const {
+    isPlaying,
+    activeBeat,
+    trainerStatus,
+    timerStatus,
+    chordCycleStatus,
+    timerCompleted,
+    togglePlay,
+    stop,
+    previewSound,
+    clearTimerCompleted,
+  } = useMetronomeEngine(settings, setBpm);
+
   const isActivePresetModified = useMemo(() => {
     if (!activePreset) return false;
     return !arePresetSettingsEqual(extractPresetSettings(settings), activePreset.settings);
   }, [activePreset, settings]);
 
-  const engineRef = useRef<MetronomeEngine | null>(null);
-  const initialSettingsRef = useRef(settings);
   const tapTimesRef = useRef<number[]>([]);
-
-  // Keep screen awake whenever metronome is playing
-  useWakeLock(isPlaying);
-
-  // Initialize Web Audio engine once
-  useEffect(() => {
-    const engine = new MetronomeEngine(initialSettingsRef.current, {
-      onTick: (tick) => {
-        setActiveBeat(tick.beatIndex);
-      },
-      onBpmChange: (nextBpm) => {
-        const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(nextBpm)));
-        setSettings((prev) => (prev.bpm === clamped ? prev : { ...prev, bpm: clamped }));
-      },
-      onTrainerStatus: (status) => {
-        setTrainerStatus(status);
-      },
-      onTimerStatus: (status) => {
-        setTimerStatus(status);
-      },
-      onTimerComplete: () => {
-        setIsPlaying(false);
-        setActiveBeat(null);
-        setTimerCompleted(true);
-      },
-      onChordCycleStatus: (status) => {
-        setChordCycleStatus(status);
-      },
-    });
-    engineRef.current = engine;
-    return () => {
-      engine.dispose();
-      engineRef.current = null;
-    };
-  }, [setSettings]);
-
-  // Push setting updates live to the engine without interrupting playback
-  useEffect(() => {
-    engineRef.current?.updateConfig(settings);
-  }, [settings]);
-
-  const togglePlay = useCallback(() => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    setIsPlaying((prev) => {
-      if (prev) {
-        engine.stop();
-        setActiveBeat(null);
-        return false;
-      }
-      setTimerCompleted(false);
-      engine.start();
-      return true;
-    });
-  }, []);
 
   // Spacebar shortcut on desktop / external keyboards
   useEffect(() => {
@@ -164,14 +114,6 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeSheet, togglePlay]);
-
-  const setBpm = useCallback(
-    (nextBpm: number) => {
-      const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(nextBpm)));
-      setSettings((prev) => (prev.bpm === clamped ? prev : { ...prev, bpm: clamped }));
-    },
-    [setSettings],
-  );
 
   const adjustBpm = useCallback(
     (delta: number) => {
@@ -256,9 +198,9 @@ export default function App() {
   const handleSelectSound = useCallback(
     (soundProfile: SoundProfile) => {
       setSettings((prev) => ({ ...prev, soundProfile }));
-      engineRef.current?.previewSound(soundProfile);
+      previewSound(soundProfile);
     },
-    [setSettings],
+    [previewSound, setSettings],
   );
 
   const handleTrainerChange = useCallback(
@@ -270,10 +212,10 @@ export default function App() {
 
   const handleTimerChange = useCallback(
     (timer: TimerSettings) => {
-      setTimerCompleted(false);
+      clearTimerCompleted();
       setSettings((prev) => ({ ...prev, timer }));
     },
-    [setSettings],
+    [clearTimerCompleted, setSettings],
   );
 
   const handleChordCycleChange = useCallback(
@@ -285,22 +227,11 @@ export default function App() {
 
   const handleSelectPreset = useCallback(
     (preset: MetronomePreset) => {
-      setTimerCompleted(false);
-      setSettings((prev) => ({
-        ...prev,
-        bpm: preset.settings.bpm,
-        beatsPerBar: preset.settings.beatsPerBar,
-        beatUnit: preset.settings.beatUnit,
-        accents: [...preset.settings.accents],
-        subdivision: preset.settings.subdivision,
-        soundProfile: preset.settings.soundProfile,
-        trainer: cloneTrainerSettings(preset.settings.trainer),
-        timer: cloneTimerSettings(preset.settings.timer),
-        chordCycle: cloneChordCycleSettings(preset.settings.chordCycle),
-      }));
+      clearTimerCompleted();
+      setSettings((prev) => applyPresetSettings(prev, preset.settings));
       setActivePresetId(preset.id);
     },
-    [setActivePresetId, setSettings],
+    [clearTimerCompleted, setActivePresetId, setSettings],
   );
 
   const handleCreatePreset = useCallback(
@@ -318,12 +249,8 @@ export default function App() {
   );
 
   const handleApplyUpdate = useCallback(() => {
-    void applyUpdate(() => {
-      engineRef.current?.stop();
-      setIsPlaying(false);
-      setActiveBeat(null);
-    });
-  }, [applyUpdate]);
+    void applyUpdate(stop);
+  }, [applyUpdate, stop]);
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#1b1b1b]">

@@ -378,17 +378,32 @@ export function areChordCycleSettingsEqual(a: ChordCycleSettings, b: ChordCycleS
   );
 }
 
-export function extractPresetSettings(settings: MetronomeSettings): PresetSettings {
+export function clonePresetSettings(preset: PresetSettings): PresetSettings {
   return {
-    bpm: settings.bpm,
-    beatsPerBar: settings.beatsPerBar,
-    beatUnit: settings.beatUnit,
-    accents: [...settings.accents],
-    subdivision: settings.subdivision,
-    soundProfile: settings.soundProfile,
-    trainer: cloneTrainerSettings(settings.trainer),
-    timer: cloneTimerSettings(settings.timer),
-    chordCycle: cloneChordCycleSettings(settings.chordCycle),
+    bpm: preset.bpm,
+    beatsPerBar: preset.beatsPerBar,
+    beatUnit: preset.beatUnit,
+    accents: [...preset.accents],
+    subdivision: preset.subdivision,
+    soundProfile: preset.soundProfile,
+    trainer: cloneTrainerSettings(preset.trainer),
+    timer: cloneTimerSettings(preset.timer),
+    chordCycle: cloneChordCycleSettings(preset.chordCycle),
+  };
+}
+
+export function extractPresetSettings(settings: MetronomeSettings): PresetSettings {
+  return clonePresetSettings(settings);
+}
+
+export function applyPresetSettings(
+  current: MetronomeSettings,
+  preset: PresetSettings,
+): MetronomeSettings {
+  return {
+    ...clonePresetSettings(preset),
+    volume: current.volume,
+    muted: current.muted,
   };
 }
 
@@ -456,6 +471,25 @@ export function sanitizePresetSettings(
     trainer,
     timer,
     chordCycle,
+  };
+}
+
+export function sanitizeMetronomeSettings(
+  raw: Partial<MetronomeSettings> | null | undefined,
+): MetronomeSettings {
+  const presetSettings = sanitizePresetSettings(raw);
+
+  const volume =
+    typeof raw?.volume === 'number' && Number.isFinite(raw.volume)
+      ? Math.min(1, Math.max(0, raw.volume))
+      : DEFAULT_SETTINGS.volume;
+
+  const muted = typeof raw?.muted === 'boolean' ? raw.muted : DEFAULT_SETTINGS.muted;
+
+  return {
+    ...presetSettings,
+    volume,
+    muted,
   };
 }
 
