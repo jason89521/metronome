@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { getMovementShortLabel, getTemplateShortLabel } from '../lib/chordCycle';
 import type {
   BeatAccent,
   MetronomePreset,
@@ -330,6 +331,19 @@ export function PresetsSheet({
                               {preset.settings.timer.minutes === 0
                                 ? `${preset.settings.timer.seconds}s`
                                 : `${preset.settings.timer.minutes}:${String(preset.settings.timer.seconds).padStart(2, '0')}`}
+                            </span>
+                          </>
+                        )}
+                        {preset.settings.chordCycle.enabled && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#a6ff1a]">
+                              轉調{' '}
+                              {getTemplateShortLabel(
+                                preset.settings.chordCycle.template,
+                                preset.settings.chordCycle.quality,
+                              )}{' '}
+                              {getMovementShortLabel(preset.settings.chordCycle.movement)}
                             </span>
                           </>
                         )}

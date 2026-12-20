@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MetronomeEngine,
+  type ChordCycleStatus,
   type TimerStatus,
   type TrainerStatus,
 } from './audio/MetronomeEngine';
 import { BeatIndicators } from './components/BeatIndicators';
 import { BottomBar } from './components/BottomBar';
+import { ChordCycleSheet } from './components/ChordCycleSheet';
 import { ControlPanel } from './components/ControlPanel';
 import { PresetsBar } from './components/PresetsBar';
 import { PresetsSheet } from './components/PresetsSheet';
@@ -25,6 +27,7 @@ import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
   arePresetSettingsEqual,
+  cloneChordCycleSettings,
   cloneTimerSettings,
   cloneTrainerSettings,
   cycleAccent,
@@ -33,6 +36,7 @@ import {
   MIN_BPM,
   normalizeAccents,
   type BeatUnit,
+  type ChordCycleSettings,
   type MetronomePreset,
   type SoundProfile,
   type Subdivision,
@@ -48,7 +52,8 @@ type ActiveSheet =
   | 'settings'
   | 'presets'
   | 'trainer'
-  | 'timer';
+  | 'timer'
+  | 'chordCycle';
 
 export default function App() {
   const [settings, setSettings] = usePersistentSettings();
@@ -66,6 +71,7 @@ export default function App() {
   const [activeBeat, setActiveBeat] = useState<number | null>(null);
   const [trainerStatus, setTrainerStatus] = useState<TrainerStatus>({ phase: 'off' });
   const [timerStatus, setTimerStatus] = useState<TimerStatus>({ mode: 'off' });
+  const [chordCycleStatus, setChordCycleStatus] = useState<ChordCycleStatus | null>(null);
   const [timerCompleted, setTimerCompleted] = useState(false);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
   const {
@@ -110,6 +116,9 @@ export default function App() {
         setIsPlaying(false);
         setActiveBeat(null);
         setTimerCompleted(true);
+      },
+      onChordCycleStatus: (status) => {
+        setChordCycleStatus(status);
       },
     });
     engineRef.current = engine;
@@ -272,6 +281,13 @@ export default function App() {
     [setSettings],
   );
 
+  const handleChordCycleChange = useCallback(
+    (chordCycle: ChordCycleSettings) => {
+      setSettings((prev) => ({ ...prev, chordCycle }));
+    },
+    [setSettings],
+  );
+
   const handleSelectPreset = useCallback(
     (preset: MetronomePreset) => {
       setTimerCompleted(false);
@@ -285,6 +301,7 @@ export default function App() {
         soundProfile: preset.settings.soundProfile,
         trainer: cloneTrainerSettings(preset.settings.trainer),
         timer: cloneTimerSettings(preset.settings.timer),
+        chordCycle: cloneChordCycleSettings(preset.settings.chordCycle),
       }));
       setActivePresetId(preset.id);
     },
@@ -339,7 +356,10 @@ export default function App() {
         trainerStatus={trainerStatus}
         timerStatus={timerStatus}
         timerCompleted={timerCompleted}
+        chordCycle={settings.chordCycle}
+        chordCycleStatus={chordCycleStatus}
         onCycleAccent={handleCycleAccent}
+        onOpenChordCycle={() => setActiveSheet('chordCycle')}
       />
 
       <PresetsBar
@@ -349,10 +369,12 @@ export default function App() {
         trainerStatus={trainerStatus}
         timer={settings.timer}
         timerStatus={timerStatus}
+        chordCycle={settings.chordCycle}
         isPlaying={isPlaying}
         onOpenPresets={() => setActiveSheet('presets')}
         onOpenTrainer={() => setActiveSheet('trainer')}
         onOpenTimer={() => setActiveSheet('timer')}
+        onOpenChordCycle={() => setActiveSheet('chordCycle')}
       />
 
       <ControlPanel
@@ -396,6 +418,13 @@ export default function App() {
         open={activeSheet === 'timer'}
         timer={settings.timer}
         onChangeTimer={handleTimerChange}
+        onClose={() => setActiveSheet('none')}
+      />
+
+      <ChordCycleSheet
+        open={activeSheet === 'chordCycle'}
+        chordCycle={settings.chordCycle}
+        onChangeChordCycle={handleChordCycleChange}
         onClose={() => setActiveSheet('none')}
       />
 

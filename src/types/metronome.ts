@@ -12,6 +12,31 @@ export type TimerMode = 'off' | 'bars' | 'time';
 
 export type TimeUnit = 'sec' | 'min';
 
+export type ChordCycleTemplate = 'ii-V' | 'single';
+
+export type ChordQuality = '' | 'm7' | '7' | 'maj7' | 'm7b5';
+
+export type KeyMovement =
+  | 'half-step'
+  | 'whole-step'
+  | 'minor-3rd'
+  | 'major-3rd'
+  | 'fourths'
+  | 'fifths'
+  | 'random';
+
+export type KeyDirection = 'up' | 'down' | 'ping-pong';
+
+export interface ChordCycleSettings {
+  enabled: boolean;
+  template: ChordCycleTemplate;
+  quality: ChordQuality;
+  startKeyIndex: number; // 0..11
+  movement: KeyMovement;
+  direction: KeyDirection;
+  barsPerChord: number; // 0.5 (half-bar) or integer 1..16
+}
+
 export interface TimerSettings {
   mode: TimerMode;
   bars: number; // 1..999
@@ -50,6 +75,7 @@ export interface MetronomeSettings {
   soundProfile: SoundProfile;
   trainer: TrainerSettings;
   timer: TimerSettings;
+  chordCycle: ChordCycleSettings;
 }
 
 export type PresetSettings = Omit<MetronomeSettings, 'volume' | 'muted'>;
@@ -70,6 +96,28 @@ export const VALID_ACCENTS: BeatAccent[] = ['accent', 'normal', 'mute'];
 export const VALID_TRAINER_MODES: TrainerMode[] = ['off', 'tempo', 'mute'];
 export const VALID_TIMER_MODES: TimerMode[] = ['off', 'bars', 'time'];
 export const VALID_TIME_UNITS: TimeUnit[] = ['sec', 'min'];
+export const VALID_CHORD_TEMPLATES: ChordCycleTemplate[] = ['ii-V', 'single'];
+export const VALID_CHORD_QUALITIES: ChordQuality[] = ['', 'm7', '7', 'maj7', 'm7b5'];
+export const VALID_KEY_MOVEMENTS: KeyMovement[] = [
+  'half-step',
+  'whole-step',
+  'minor-3rd',
+  'major-3rd',
+  'fourths',
+  'fifths',
+  'random',
+];
+export const VALID_KEY_DIRECTIONS: KeyDirection[] = ['up', 'down', 'ping-pong'];
+
+export const DEFAULT_CHORD_CYCLE_SETTINGS: ChordCycleSettings = {
+  enabled: false,
+  template: 'ii-V',
+  quality: 'm7',
+  startKeyIndex: 0, // C (Dm7 -> G7)
+  movement: 'half-step',
+  direction: 'ping-pong',
+  barsPerChord: 1,
+};
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   mode: 'off',
@@ -105,6 +153,7 @@ export const DEFAULT_SETTINGS: MetronomeSettings = {
   soundProfile: 'digital',
   trainer: DEFAULT_TRAINER_SETTINGS,
   timer: DEFAULT_TIMER_SETTINGS,
+  chordCycle: DEFAULT_CHORD_CYCLE_SETTINGS,
 };
 
 export function normalizeAccents(beatsPerBar: number, existing?: BeatAccent[]): BeatAccent[] {
@@ -267,6 +316,77 @@ export function areTimerSettingsEqual(a: TimerSettings, b: TimerSettings): boole
   );
 }
 
+export function cloneChordCycleSettings(chordCycle: ChordCycleSettings): ChordCycleSettings {
+  return {
+    enabled: chordCycle.enabled,
+    template: chordCycle.template,
+    quality: chordCycle.quality,
+    startKeyIndex: chordCycle.startKeyIndex,
+    movement: chordCycle.movement,
+    direction: chordCycle.direction,
+    barsPerChord: chordCycle.barsPerChord,
+  };
+}
+
+export function sanitizeChordCycleSettings(
+  raw: Partial<ChordCycleSettings> | null | undefined,
+): ChordCycleSettings {
+  const enabled =
+    typeof raw?.enabled === 'boolean' ? raw.enabled : DEFAULT_CHORD_CYCLE_SETTINGS.enabled;
+
+  const template = VALID_CHORD_TEMPLATES.includes(raw?.template as ChordCycleTemplate)
+    ? (raw?.template as ChordCycleTemplate)
+    : DEFAULT_CHORD_CYCLE_SETTINGS.template;
+
+  const quality = VALID_CHORD_QUALITIES.includes(raw?.quality as ChordQuality)
+    ? (raw?.quality as ChordQuality)
+    : DEFAULT_CHORD_CYCLE_SETTINGS.quality;
+
+  const startKeyIndex =
+    typeof raw?.startKeyIndex === 'number' && Number.isFinite(raw.startKeyIndex)
+      ? ((Math.round(raw.startKeyIndex) % 12) + 12) % 12
+      : DEFAULT_CHORD_CYCLE_SETTINGS.startKeyIndex;
+
+  const movement = VALID_KEY_MOVEMENTS.includes(raw?.movement as KeyMovement)
+    ? (raw?.movement as KeyMovement)
+    : DEFAULT_CHORD_CYCLE_SETTINGS.movement;
+
+  const direction = VALID_KEY_DIRECTIONS.includes(raw?.direction as KeyDirection)
+    ? (raw?.direction as KeyDirection)
+    : DEFAULT_CHORD_CYCLE_SETTINGS.direction;
+
+  let barsPerChord = DEFAULT_CHORD_CYCLE_SETTINGS.barsPerChord;
+  if (typeof raw?.barsPerChord === 'number' && Number.isFinite(raw.barsPerChord)) {
+    if (raw.barsPerChord === 0.5) {
+      barsPerChord = 0.5;
+    } else {
+      barsPerChord = Math.min(16, Math.max(1, Math.round(raw.barsPerChord)));
+    }
+  }
+
+  return {
+    enabled,
+    template,
+    quality,
+    startKeyIndex,
+    movement,
+    direction,
+    barsPerChord,
+  };
+}
+
+export function areChordCycleSettingsEqual(a: ChordCycleSettings, b: ChordCycleSettings): boolean {
+  return (
+    a.enabled === b.enabled &&
+    a.template === b.template &&
+    a.quality === b.quality &&
+    a.startKeyIndex === b.startKeyIndex &&
+    a.movement === b.movement &&
+    a.direction === b.direction &&
+    a.barsPerChord === b.barsPerChord
+  );
+}
+
 export function extractPresetSettings(settings: MetronomeSettings): PresetSettings {
   return {
     bpm: settings.bpm,
@@ -277,6 +397,7 @@ export function extractPresetSettings(settings: MetronomeSettings): PresetSettin
     soundProfile: settings.soundProfile,
     trainer: cloneTrainerSettings(settings.trainer),
     timer: cloneTimerSettings(settings.timer),
+    chordCycle: cloneChordCycleSettings(settings.chordCycle),
   };
 }
 
@@ -289,7 +410,8 @@ export function arePresetSettingsEqual(a: PresetSettings, b: PresetSettings): bo
     a.soundProfile !== b.soundProfile ||
     a.accents.length !== b.accents.length ||
     !areTrainerSettingsEqual(a.trainer, b.trainer) ||
-    !areTimerSettingsEqual(a.timer, b.timer)
+    !areTimerSettingsEqual(a.timer, b.timer) ||
+    !areChordCycleSettingsEqual(a.chordCycle, b.chordCycle)
   ) {
     return false;
   }
@@ -329,6 +451,7 @@ export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | und
 
   const trainer = sanitizeTrainerSettings(raw?.trainer);
   const timer = sanitizeTimerSettings(raw?.timer);
+  const chordCycle = sanitizeChordCycleSettings(raw?.chordCycle);
 
   return {
     bpm,
@@ -339,6 +462,7 @@ export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | und
     soundProfile,
     trainer,
     timer,
+    chordCycle,
   };
 }
 

@@ -1,5 +1,6 @@
-import type { TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
-import type { BeatAccent } from '../types/metronome';
+import type { ChordCycleStatus, TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
+import { getPreviewChords } from '../lib/chordCycle';
+import type { BeatAccent, ChordCycleSettings } from '../types/metronome';
 
 interface BeatIndicatorsProps {
   accents: BeatAccent[];
@@ -8,7 +9,10 @@ interface BeatIndicatorsProps {
   trainerStatus: TrainerStatus;
   timerStatus: TimerStatus;
   timerCompleted: boolean;
+  chordCycle: ChordCycleSettings;
+  chordCycleStatus: ChordCycleStatus | null;
   onCycleAccent: (index: number) => void;
+  onOpenChordCycle: () => void;
 }
 
 const ACCENT_LABEL: Record<BeatAccent, string> = {
@@ -110,7 +114,10 @@ export function BeatIndicators({
   trainerStatus,
   timerStatus,
   timerCompleted,
+  chordCycle,
+  chordCycleStatus,
   onCycleAccent,
+  onOpenChordCycle,
 }: BeatIndicatorsProps) {
   const count = accents.length;
   const isLightsOut =
@@ -154,73 +161,193 @@ export function BeatIndicators({
     statusBanner = { text: '計時結束', accent: true };
   }
 
+  const previewChords = chordCycle.enabled ? getPreviewChords(chordCycle) : null;
+  const activeChordDisplay = chordCycle.enabled
+    ? isPlaying && chordCycleStatus?.enabled
+      ? {
+          currentChords: chordCycleStatus.currentChords,
+          activeChordIndex: chordCycleStatus.activeChordIndex,
+          nextChords: chordCycleStatus.nextChords,
+          progressPercent: chordCycleStatus.standby
+            ? 0
+            : Math.min(
+                100,
+                Math.round(
+                  ((chordCycleStatus.activeChordIndex +
+                    (chordCycleStatus.beatIndexInChord + 1) /
+                      Math.max(1, chordCycleStatus.totalBeatsInChord)) /
+                    Math.max(1, chordCycleStatus.currentChords.length)) *
+                    100,
+                ),
+              ),
+          standby: chordCycleStatus.standby,
+        }
+      : {
+          currentChords: previewChords?.currentChords ?? ['C'],
+          activeChordIndex: 0,
+          nextChords: previewChords?.nextChords ?? ['C'],
+          progressPercent: 0,
+          standby: false,
+        }
+    : null;
+
+  const currentChordLabel = activeChordDisplay ? activeChordDisplay.currentChords.join(' | ') : '';
+  const nextChordLabel = activeChordDisplay ? activeChordDisplay.nextChords.join(' | ') : '';
+  const isPairedDisplay = (activeChordDisplay?.currentChords.length ?? 0) > 1;
+
   return (
     <section
-      aria-label="節拍指示區"
+      aria-label={chordCycle.enabled ? '轉調和弦顯示區' : '節拍指示區'}
       className="flex min-h-0 flex-1 flex-col items-center justify-center bg-[#1b1b1b] px-5 py-4"
     >
-      <div
-        className={`grid place-items-center gap-x-5 gap-y-5 sm:gap-x-8 sm:gap-y-6 ${count >= 4 ? maxColsClass : ''}`}
-        style={gridStyle}
-      >
-        {accents.map((accent, index) => {
-          const isActive = isPlaying && !isLightsOut && activeBeat === index;
-          const isMuted = accent === 'mute';
-          const isAccented = accent === 'accent';
+      {activeChordDisplay ? (
+        <button
+          type="button"
+          onClick={onOpenChordCycle}
+          aria-label={`目前和弦 ${currentChordLabel}，下一個 ${nextChordLabel}，點擊開啟轉調設定`}
+          className="group flex w-full max-w-md flex-col items-center justify-center rounded-2xl px-3 py-2 transition active:scale-[0.99]"
+        >
+          {activeChordDisplay.standby && (
+            <span className="mb-1 text-[11px] font-medium tracking-[0.18em] text-[#a6ff1a]/80 uppercase">
+              即將開始
+            </span>
+          )}
 
-          let dotClass = '';
-          if (isLightsOut) {
-            dotClass = isMuted
-              ? 'border-2 border-[#3a3a3a] bg-transparent opacity-30 scale-95'
-              : 'bg-[#a6ff1a] opacity-12 scale-95';
-          } else if (isMuted) {
-            dotClass = isActive
-              ? 'border-2 border-[#a6ff1a] bg-[#2a3319] scale-110 shadow-[0_0_20px_rgba(166,255,26,0.35)]'
-              : 'border-2 border-[#525252] bg-transparent opacity-60';
-          } else if (isPlaying) {
-            dotClass = isActive
-              ? 'bg-[#b2ff2e] scale-115 shadow-[0_0_32px_rgba(166,255,26,0.65)]'
-              : 'bg-[#a6ff1a] opacity-25 scale-95';
-          } else {
-            dotClass = 'bg-[#a6ff1a] opacity-95 hover:opacity-100';
-          }
+          {isPairedDisplay ? (
+            <div className="grid w-full grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 sm:gap-x-5">
+              {activeChordDisplay.currentChords.map((chord, idx) => {
+                const isChordActive =
+                  isPlaying &&
+                  !activeChordDisplay.standby &&
+                  idx === activeChordDisplay.activeChordIndex;
+                const chordColorClass = activeChordDisplay.standby
+                  ? 'text-[#8e8e8e]'
+                  : isPlaying
+                    ? isChordActive
+                      ? 'text-[#f5f5f5]'
+                      : 'text-[#5a5a5a]'
+                    : 'text-[#dcdcdc]';
 
-          return (
-            <button
-              key={index}
-              type="button"
-              onClick={() => onCycleAccent(index)}
-              aria-label={`第 ${index + 1} 拍：${ACCENT_LABEL[accent]}，點擊切換`}
-              className={`relative flex items-center justify-center rounded-full transition-all duration-75 active:scale-90 ${sizeClass} ${dotClass}`}
+                return (
+                  <span
+                    key={`${chord}-${idx}`}
+                    className={`text-5xl leading-none font-semibold tracking-tight transition-colors duration-100 sm:text-6xl ${
+                      idx === 0 ? 'col-start-1 text-right' : 'col-start-3 text-left'
+                    } ${chordColorClass}`}
+                  >
+                    {chord}
+                  </span>
+                );
+              })}
+              <span
+                aria-hidden="true"
+                className="col-start-2 row-start-1 text-3xl font-extralight text-[#454545] sm:text-4xl"
+              >
+                |
+              </span>
+            </div>
+          ) : (
+            <div
+              className={`text-6xl leading-none font-semibold tracking-tight transition-colors duration-150 sm:text-7xl ${
+                activeChordDisplay.standby
+                  ? 'text-[#8e8e8e]'
+                  : isPlaying
+                    ? 'text-[#f5f5f5]'
+                    : 'text-[#dcdcdc]'
+              }`}
             >
-              {isAccented && (
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="h-7 w-7 text-[#1b1b1b]"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M7 6L18 12L7 18"
-                    stroke="currentColor"
-                    strokeWidth="2.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
-              {isMuted && (
-                <span className="h-1.5 w-1.5 rounded-full bg-[#666666]" aria-hidden="true" />
-              )}
-            </button>
-          );
-        })}
-      </div>
+              {activeChordDisplay.currentChords[0]}
+            </div>
+          )}
+
+          {/* Subtle chord progress bar */}
+          <div
+            aria-hidden="true"
+            className="relative mt-4 h-1 w-48 overflow-hidden rounded-full bg-[#2c2c2c] sm:mt-5 sm:w-64"
+          >
+            <div
+              className="h-full rounded-full bg-[#a6ff1a] transition-[width] duration-100 ease-out"
+              style={{ width: `${activeChordDisplay.progressPercent}%` }}
+            />
+            {isPairedDisplay && (
+              <span className="absolute top-0 bottom-0 left-1/2 w-0.5 -translate-x-1/2 bg-[#1b1b1b]" />
+            )}
+          </div>
+
+          {/* Next chord / key preview */}
+          <div className="mt-3 flex items-baseline gap-2 sm:mt-3.5">
+            <span className="text-[11px] font-medium tracking-[0.16em] text-[#7c7c7c] uppercase">
+              NEXT
+            </span>
+            <span className="text-xl font-medium tracking-tight text-[#a6ff1a]/90 sm:text-2xl">
+              {nextChordLabel}
+            </span>
+          </div>
+        </button>
+      ) : (
+        <div
+          className={`grid place-items-center gap-x-5 gap-y-5 sm:gap-x-8 sm:gap-y-6 ${count >= 4 ? maxColsClass : ''}`}
+          style={gridStyle}
+        >
+          {accents.map((accent, index) => {
+            const isActive = isPlaying && !isLightsOut && activeBeat === index;
+            const isMuted = accent === 'mute';
+            const isAccented = accent === 'accent';
+
+            let dotClass = '';
+            if (isLightsOut) {
+              dotClass = isMuted
+                ? 'border-2 border-[#3a3a3a] bg-transparent opacity-30 scale-95'
+                : 'bg-[#a6ff1a] opacity-12 scale-95';
+            } else if (isMuted) {
+              dotClass = isActive
+                ? 'border-2 border-[#a6ff1a] bg-[#2a3319] scale-110 shadow-[0_0_20px_rgba(166,255,26,0.35)]'
+                : 'border-2 border-[#525252] bg-transparent opacity-60';
+            } else if (isPlaying) {
+              dotClass = isActive
+                ? 'bg-[#b2ff2e] scale-115 shadow-[0_0_32px_rgba(166,255,26,0.65)]'
+                : 'bg-[#a6ff1a] opacity-25 scale-95';
+            } else {
+              dotClass = 'bg-[#a6ff1a] opacity-95 hover:opacity-100';
+            }
+
+            return (
+              <button
+                key={index}
+                type="button"
+                onClick={() => onCycleAccent(index)}
+                aria-label={`第 ${index + 1} 拍：${ACCENT_LABEL[accent]}，點擊切換`}
+                className={`relative flex items-center justify-center rounded-full transition-all duration-75 active:scale-90 ${sizeClass} ${dotClass}`}
+              >
+                {isAccented && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className="h-7 w-7 text-[#1b1b1b]"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M7 6L18 12L7 18"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                {isMuted && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#666666]" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {statusBanner ? (
         <p
           aria-live="polite"
-          className={`mt-5 max-w-full truncate rounded-full border px-3 py-1 text-xs font-medium tabular-nums tracking-wide sm:mt-8 ${
+          className={`mt-4 max-w-full truncate rounded-full border px-3 py-1 text-xs font-medium tabular-nums tracking-wide sm:mt-6 ${
             statusBanner.accent
               ? 'border-[#a6ff1a]/50 bg-[#a6ff1a]/12 text-[#a6ff1a]'
               : 'border-[#3d3d3d] bg-[#242424] text-[#bdbdbd]'
@@ -229,8 +356,10 @@ export function BeatIndicators({
           {statusBanner.text}
         </p>
       ) : (
-        <p className="mt-5 text-xs tracking-wide text-[#6e6e6e] sm:mt-8">
-          點擊圓點切換：強音 &gt; / 普通 / 靜音
+        <p className="mt-4 text-xs tracking-wide text-[#6e6e6e] sm:mt-6">
+          {chordCycle.enabled
+            ? '點擊和弦區調整轉調設定'
+            : '點擊圓點切換：強音 > / 普通 / 靜音'}
         </p>
       )}
     </section>

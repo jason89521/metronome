@@ -4,6 +4,7 @@ import {
   MAX_BPM,
   MIN_BPM,
   normalizeAccents,
+  sanitizeChordCycleSettings,
   sanitizeTimerSettings,
   sanitizeTrainerSettings,
   type BeatAccent,
@@ -62,6 +63,7 @@ function loadSettings(): MetronomeSettings {
 
     const trainer = sanitizeTrainerSettings(parsed.trainer);
     const timer = sanitizeTimerSettings(parsed.timer);
+    const chordCycle = sanitizeChordCycleSettings(parsed.chordCycle);
 
     return {
       bpm,
@@ -74,6 +76,7 @@ function loadSettings(): MetronomeSettings {
       soundProfile,
       trainer,
       timer,
+      chordCycle,
     };
   } catch {
     return DEFAULT_SETTINGS;

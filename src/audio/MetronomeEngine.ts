@@ -1,9 +1,13 @@
+import { ChordCycleRunner } from '../lib/chordCycle';
 import {
+  areChordCycleSettingsEqual,
+  cloneChordCycleSettings,
   cloneTimerSettings,
   cloneTrainerSettings,
   getTimerTotalSeconds,
   MAX_BPM,
   type BeatAccent,
+  type ChordCycleSettings,
   type SoundProfile,
   type Subdivision,
   type TimerMode,
@@ -21,6 +25,17 @@ export interface EngineConfig {
   soundProfile: SoundProfile;
   trainer: TrainerSettings;
   timer: TimerSettings;
+  chordCycle: ChordCycleSettings;
+}
+
+export interface ChordCycleStatus {
+  enabled: boolean;
+  currentChords: string[];
+  activeChordIndex: number;
+  nextChords: string[];
+  beatIndexInChord: number;
+  totalBeatsInChord: number;
+  standby: boolean;
 }
 
 export interface TimerStatus {
@@ -59,6 +74,7 @@ export interface EngineCallbacks {
   onTrainerStatus?: (status: TrainerStatus) => void;
   onTimerStatus?: (status: TimerStatus) => void;
   onTimerComplete?: () => void;
+  onChordCycleStatus?: (status: ChordCycleStatus | null) => void;
 }
 
 interface ScheduledVisualEvent {
@@ -76,6 +92,7 @@ interface ScheduledVisualEvent {
   timerEndTime?: number;
   timerCurrentBar?: number;
   timerTotalBars?: number;
+  chordStatus: ChordCycleStatus | null;
 }
 
 interface ActiveUiPhase {
@@ -119,6 +136,31 @@ function areTimerStatusesEqual(a: TimerStatus | null, b: TimerStatus): boolean {
   );
 }
 
+function areStringArraysEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function areChordStatusesEqual(
+  a: ChordCycleStatus | null,
+  b: ChordCycleStatus | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.enabled === b.enabled &&
+    a.activeChordIndex === b.activeChordIndex &&
+    a.beatIndexInChord === b.beatIndexInChord &&
+    a.totalBeatsInChord === b.totalBeatsInChord &&
+    a.standby === b.standby &&
+    areStringArraysEqual(a.currentChords, b.currentChords) &&
+    areStringArraysEqual(a.nextChords, b.nextChords)
+  );
+}
+
 export class MetronomeEngine {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -152,6 +194,12 @@ export class MetronomeEngine {
   private timerEndTime = 0;
   private timerStopAtTime: number | null = null;
 
+  // Chord cycle runtime state
+  private chordRunner: ChordCycleRunner;
+  private chordBeatsElapsed = 0;
+  private chordHalfSlot: 0 | 1 = 0;
+  private lastEmittedChordStatus: ChordCycleStatus | null = null;
+
   // UI phase state for live countdowns without jitter
   private uiPhase: ActiveUiPhase = { phase: 'off' };
   private lastEmittedStatus: TrainerStatus | null = null;
@@ -164,7 +212,9 @@ export class MetronomeEngine {
       accents: [...config.accents],
       trainer: cloneTrainerSettings(config.trainer),
       timer: cloneTimerSettings(config.timer),
+      chordCycle: cloneChordCycleSettings(config.chordCycle),
     };
+    this.chordRunner = new ChordCycleRunner(this.config.chordCycle);
     this.lastExternalBpm = config.bpm;
     this.callbacks = callbacks;
   }
@@ -174,6 +224,7 @@ export class MetronomeEngine {
     const prevSub = this.config.subdivision;
     const prevMode = this.config.trainer.mode;
     const prevTimerMode = this.config.timer.mode;
+    const prevChordCycle = this.config.chordCycle;
 
     // Preserve engine's internal BPM bump during the lookahead window unless user changed BPM externally
     const bpmChangedExternally = next.bpm !== this.lastExternalBpm;
@@ -186,6 +237,7 @@ export class MetronomeEngine {
       accents: [...next.accents],
       trainer: cloneTrainerSettings(next.trainer),
       timer: cloneTimerSettings(next.timer),
+      chordCycle: cloneChordCycleSettings(next.chordCycle),
     };
 
     if (this.currentBeat >= next.beatsPerBar || prevBeats !== next.beatsPerBar) {
@@ -193,6 +245,26 @@ export class MetronomeEngine {
     }
     if (this.currentSubBeat >= next.subdivision || prevSub !== next.subdivision) {
       this.currentSubBeat = 0;
+    }
+
+    const chordCycleChanged = !areChordCycleSettingsEqual(prevChordCycle, this.config.chordCycle);
+    if (chordCycleChanged) {
+      this.initChordCycleState();
+      if (this.isPlaying) {
+        const isStandby =
+          this.config.trainer.mode === 'tempo' &&
+          (this.tempoPhase === 'rest' || this.tempoPhase === 'countin');
+        const nextStatus = this.buildScheduledChordStatus(isStandby);
+        for (const ev of this.visualQueue) {
+          ev.chordStatus = nextStatus;
+        }
+        this.emitChordCycleStatus(nextStatus);
+      }
+    } else if (prevBeats !== next.beatsPerBar) {
+      const total = this.getCurrentChordTotalBeats();
+      if (this.chordBeatsElapsed >= total) {
+        this.chordBeatsElapsed = 0;
+      }
     }
 
     if (!this.isPlaying || !this.ctx) return;
@@ -329,6 +401,43 @@ export class MetronomeEngine {
     }
   }
 
+  private initChordCycleState(): void {
+    this.chordBeatsElapsed = 0;
+    this.chordHalfSlot = 0;
+    this.chordRunner.reset(this.config.chordCycle);
+  }
+
+  private getCurrentChordTotalBeats(): number {
+    const beatsPerBar = Math.max(1, this.config.beatsPerBar);
+    const barsPerChord = this.config.chordCycle.barsPerChord;
+    if (barsPerChord === 0.5) {
+      if (beatsPerBar <= 1) return 1;
+      const firstHalf = Math.ceil(beatsPerBar / 2);
+      const secondHalf = Math.max(1, beatsPerBar - firstHalf);
+      return this.chordHalfSlot === 0 ? firstHalf : secondHalf;
+    }
+    return Math.max(1, Math.round(barsPerChord) * beatsPerBar);
+  }
+
+  private buildScheduledChordStatus(standby: boolean): ChordCycleStatus | null {
+    if (!this.config.chordCycle.enabled) return null;
+    return {
+      enabled: true,
+      currentChords: this.chordRunner.getCurrentChords(),
+      activeChordIndex: this.chordRunner.getActiveChordIndex(),
+      nextChords: this.chordRunner.getNextChords(),
+      beatIndexInChord: standby ? 0 : this.chordBeatsElapsed,
+      totalBeatsInChord: this.getCurrentChordTotalBeats(),
+      standby,
+    };
+  }
+
+  private emitChordCycleStatus(status: ChordCycleStatus | null): void {
+    if (areChordStatusesEqual(this.lastEmittedChordStatus, status)) return;
+    this.lastEmittedChordStatus = status;
+    this.callbacks.onChordCycleStatus?.(status);
+  }
+
   private initTimerState(startTime: number): void {
     this.timerBarsCompleted = 0;
     this.timerStartTime = startTime;
@@ -386,12 +495,15 @@ export class MetronomeEngine {
     this.visualQueue = [];
     this.lastEmittedStatus = null;
     this.lastEmittedTimerStatus = null;
+    this.lastEmittedChordStatus = null;
     this.nextNoteTime = ctx.currentTime + 0.04;
 
     this.initTrainerState(this.nextNoteTime);
     this.initTimerState(this.nextNoteTime);
+    this.initChordCycleState();
     this.emitTrainerStatus(this.buildStatusFromUiPhase(ctx.currentTime));
     this.emitTimerStatus(this.buildTimerStatus(ctx.currentTime));
+    this.emitChordCycleStatus(this.buildScheduledChordStatus(false));
 
     this.scheduler();
     this.timerId = window.setInterval(() => this.scheduler(), LOOKAHEAD_MS);
@@ -416,8 +528,10 @@ export class MetronomeEngine {
     this.lastEmittedStatus = null;
     this.uiTimer = { mode: 'off' };
     this.lastEmittedTimerStatus = null;
+    this.lastEmittedChordStatus = null;
     this.callbacks.onTrainerStatus?.({ phase: 'off' });
     this.callbacks.onTimerStatus?.({ mode: 'off' });
+    this.callbacks.onChordCycleStatus?.(null);
   }
 
   private completeTimer(): void {
@@ -475,6 +589,24 @@ export class MetronomeEngine {
     this.currentSubBeat += 1;
     if (this.currentSubBeat >= this.config.subdivision) {
       this.currentSubBeat = 0;
+
+      // Advance chord progression on active beats (pause during tempo rest/count-in; continue during bar-mute)
+      const isChordPaused =
+        this.config.trainer.mode === 'tempo' &&
+        (this.tempoPhase === 'rest' || this.tempoPhase === 'countin');
+      if (this.config.chordCycle.enabled && !isChordPaused) {
+        this.chordBeatsElapsed += 1;
+        if (this.chordBeatsElapsed >= this.getCurrentChordTotalBeats()) {
+          this.chordRunner.advance();
+          this.chordBeatsElapsed = 0;
+          if (this.config.chordCycle.barsPerChord === 0.5 && this.config.beatsPerBar > 1) {
+            this.chordHalfSlot = this.chordHalfSlot === 0 ? 1 : 0;
+          } else {
+            this.chordHalfSlot = 0;
+          }
+        }
+      }
+
       this.currentBeat = (this.currentBeat + 1) % this.config.beatsPerBar;
 
       // Completed a full bar
@@ -596,6 +728,7 @@ export class MetronomeEngine {
               : undefined,
           timerTotalBars:
             this.config.timer.mode === 'bars' ? this.config.timer.bars : undefined,
+          chordStatus: this.buildScheduledChordStatus(true),
         });
       }
     }
@@ -606,6 +739,8 @@ export class MetronomeEngine {
 
     const mode = this.config.trainer.mode;
     const isSilentMuteBar = mode === 'mute' && this.mutePhase === 'silent';
+    const isChordStandby =
+      mode === 'tempo' && (this.tempoPhase === 'rest' || this.tempoPhase === 'countin');
 
     const visualEvent: ScheduledVisualEvent = {
       time,
@@ -619,6 +754,7 @@ export class MetronomeEngine {
           ? Math.min(this.timerBarsCompleted + 1, this.config.timer.bars)
           : undefined,
       timerTotalBars: this.config.timer.mode === 'bars' ? this.config.timer.bars : undefined,
+      chordStatus: this.buildScheduledChordStatus(isChordStandby),
     };
 
     if (this.pendingBpmChange !== null) {
@@ -878,6 +1014,7 @@ export class MetronomeEngine {
         beatIndex: latest.beatIndex,
         subBeatIndex: latest.subBeatIndex,
       });
+      this.emitChordCycleStatus(latest.chordStatus);
     }
 
     this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
