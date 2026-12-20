@@ -1,5 +1,13 @@
 import { Minus, Plus } from 'lucide-react';
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   BARS_PER_CHORD_PRESETS,
   buildDeterministicKeySequence,
   CHORD_QUALITY_OPTIONS,
@@ -9,8 +17,35 @@ import {
   KEY_MOVEMENT_OPTIONS,
   KEY_NAMES,
 } from '../lib/chordCycle';
-import type { ChordCycleSettings } from '../types/metronome';
+import type {
+  ChordCycleSettings,
+  ChordQuality,
+  KeyDirection,
+  KeyMovement,
+} from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
+
+const NONE_QUALITY_VALUE = 'none';
+
+const CHORD_QUALITY_SELECT_ITEMS = CHORD_QUALITY_OPTIONS.map((opt) => ({
+  value: opt.id === '' ? NONE_QUALITY_VALUE : opt.id,
+  label: opt.label,
+}));
+
+const START_KEY_SELECT_ITEMS = KEY_NAMES.map((keyName, idx) => ({
+  value: String(idx),
+  label: keyName,
+}));
+
+const KEY_MOVEMENT_SELECT_ITEMS = KEY_MOVEMENT_OPTIONS.map((opt) => ({
+  value: opt.id,
+  label: opt.label,
+}));
+
+const KEY_DIRECTION_SELECT_ITEMS = KEY_DIRECTION_OPTIONS.map((opt) => ({
+  value: opt.id,
+  label: opt.label,
+}));
 
 interface ChordCycleSheetProps {
   open: boolean;
@@ -134,107 +169,139 @@ export function ChordCycleSheet({
               </div>
             </div>
 
-            {/* Chord Quality (only for single template) */}
-            {chordCycle.template === 'single' && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">和弦品質</span>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {CHORD_QUALITY_OPTIONS.map((opt) => {
-                    const active = chordCycle.quality === opt.id;
-                    return (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        onClick={() => update({ quality: opt.id })}
-                        className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
-                          active
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Start Key */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                起始調{chordCycle.template === 'ii-V' ? '（大調主音）' : ''}
-              </span>
-              <div className="grid grid-cols-6 gap-1.5">
-                {KEY_NAMES.map((keyName, idx) => {
-                  const active = chordCycle.startKeyIndex === idx;
-                  return (
-                    <button
-                      key={keyName}
-                      type="button"
-                      onClick={() => update({ startKeyIndex: idx })}
-                      className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
-                        active
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
-                      }`}
+            {/* Key & Movement Settings Card */}
+            <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-card">
+              {/* Chord Type (only for single template) */}
+              {chordCycle.template === 'single' && (
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="text-sm font-medium text-foreground">和弦類型</span>
+                  <Select
+                    items={CHORD_QUALITY_SELECT_ITEMS}
+                    value={chordCycle.quality === '' ? NONE_QUALITY_VALUE : chordCycle.quality}
+                    onValueChange={(val) => {
+                      if (val !== null) {
+                        update({
+                          quality: val === NONE_QUALITY_VALUE ? '' : (val as ChordQuality),
+                        });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="和弦類型"
+                      className="h-9 w-32 border-border bg-surface-elevated text-foreground hover:border-border-strong"
                     >
-                      {keyName}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Root Movement */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">移動規則</span>
-              <div className="grid grid-cols-4 gap-1.5">
-                {KEY_MOVEMENT_OPTIONS.map((opt) => {
-                  const active = chordCycle.movement === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => update({ movement: opt.id })}
-                      className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
-                        active
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Direction (hidden when random) */}
-            {chordCycle.movement !== 'random' && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">方向</span>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {KEY_DIRECTION_OPTIONS.map((opt) => {
-                    const active = chordCycle.direction === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => update({ direction: opt.id })}
-                        className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
-                          active
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="end" alignItemWithTrigger={false} sideOffset={6}>
+                      <SelectGroup>
+                        {CHORD_QUALITY_SELECT_ITEMS.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
+              )}
+
+              {/* Start Key */}
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-baseline gap-1">
+                  <span className="text-sm font-medium text-foreground">起始調</span>
+                  {chordCycle.template === 'ii-V' && (
+                    <span className="text-xs text-muted-foreground">（大調主音）</span>
+                  )}
+                </div>
+                <Select
+                  items={START_KEY_SELECT_ITEMS}
+                  value={String(chordCycle.startKeyIndex)}
+                  onValueChange={(val) => {
+                    if (val !== null) {
+                      update({ startKeyIndex: Number(val) });
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="起始調"
+                    className="h-9 w-32 border-border bg-surface-elevated text-foreground hover:border-border-strong"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end" alignItemWithTrigger={false} sideOffset={6}>
+                    <SelectGroup>
+                      {START_KEY_SELECT_ITEMS.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
-            )}
+
+              {/* Root Movement */}
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <span className="text-sm font-medium text-foreground">移動規則</span>
+                <Select
+                  items={KEY_MOVEMENT_SELECT_ITEMS}
+                  value={chordCycle.movement}
+                  onValueChange={(val) => {
+                    if (val !== null) {
+                      update({ movement: val as KeyMovement });
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="移動規則"
+                    className="h-9 w-32 border-border bg-surface-elevated text-foreground hover:border-border-strong"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end" alignItemWithTrigger={false} sideOffset={6}>
+                    <SelectGroup>
+                      {KEY_MOVEMENT_SELECT_ITEMS.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Direction (hidden when random) */}
+              {chordCycle.movement !== 'random' && (
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="text-sm font-medium text-foreground">方向</span>
+                  <Select
+                    items={KEY_DIRECTION_SELECT_ITEMS}
+                    value={chordCycle.direction}
+                    onValueChange={(val) => {
+                      if (val !== null) {
+                        update({ direction: val as KeyDirection });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="方向"
+                      className="h-9 w-32 border-border bg-surface-elevated text-foreground hover:border-border-strong"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="end" alignItemWithTrigger={false} sideOffset={6}>
+                      <SelectGroup>
+                        {KEY_DIRECTION_SELECT_ITEMS.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
 
             {/* Bars per chord */}
             <div className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-card px-3.5 py-3">
