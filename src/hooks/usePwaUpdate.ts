@@ -5,6 +5,13 @@ export type UpdateCheckStatus =
   'idle' | 'checking' | 'up-to-date' | 'update-available' | 'offline' | 'unsupported' | 'error';
 
 const AUTO_CHECK_COOLDOWN_MS = 60_000;
+const MIN_MANUAL_CHECK_MS = 650;
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
 
 function waitForInstallingWorker(worker: ServiceWorker): Promise<'installed' | 'redundant'> {
   return new Promise((resolve) => {
@@ -36,7 +43,16 @@ export function usePwaUpdate() {
 
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined);
   const lastAutoCheckRef = useRef<number>(0);
-  const checkingRef = useRef(false);
+  const inFlightCheckRef = useRef<Promise<UpdateCheckStatus> | null>(null);
+  const manualCheckingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -62,6 +78,52 @@ export function usePwaUpdate() {
     }
   }, [needRefresh]);
 
+  const runUpdateCheck = useCallback((): Promise<UpdateCheckStatus> => {
+    if (inFlightCheckRef.current) {
+      return inFlightCheckRef.current;
+    }
+
+    const promise = (async (): Promise<UpdateCheckStatus> => {
+      try {
+        let registration = registrationRef.current;
+        if (!registration && 'serviceWorker' in navigator) {
+          registration = await navigator.serviceWorker.getRegistration();
+          registrationRef.current = registration;
+        }
+
+        if (!registration) {
+          return 'unsupported';
+        }
+
+        await registration.update();
+
+        if (registration.waiting) {
+          setNeedRefresh(true);
+          setDismissed(false);
+          return 'update-available';
+        }
+
+        if (registration.installing) {
+          const outcome = await waitForInstallingWorker(registration.installing);
+          if (outcome === 'installed') {
+            setNeedRefresh(true);
+            setDismissed(false);
+            return 'update-available';
+          }
+        }
+
+        return 'up-to-date';
+      } catch {
+        return 'error';
+      } finally {
+        inFlightCheckRef.current = null;
+      }
+    })();
+
+    inFlightCheckRef.current = promise;
+    return promise;
+  }, [setNeedRefresh]);
+
   const checkForUpdate = useCallback(
     async (options?: { silent?: boolean }) => {
       const silent = options?.silent ?? false;
@@ -78,57 +140,29 @@ export function usePwaUpdate() {
         return;
       }
 
-      if (checkingRef.current) return;
-      checkingRef.current = true;
-      if (!silent) {
-        setCheckStatus('checking');
+      if (silent) {
+        if (inFlightCheckRef.current || manualCheckingRef.current) return;
+        const result = await runUpdateCheck();
+        if (mountedRef.current && result === 'update-available') {
+          setCheckStatus('update-available');
+        }
+        return;
       }
+
+      if (manualCheckingRef.current) return;
+      manualCheckingRef.current = true;
+      setCheckStatus('checking');
 
       try {
-        let registration = registrationRef.current;
-        if (!registration && 'serviceWorker' in navigator) {
-          registration = await navigator.serviceWorker.getRegistration();
-          registrationRef.current = registration;
-        }
-
-        if (!registration) {
-          if (!silent) {
-            setCheckStatus('unsupported');
-          }
-          return;
-        }
-
-        await registration.update();
-
-        if (registration.waiting) {
-          setNeedRefresh(true);
-          setCheckStatus('update-available');
-          setDismissed(false);
-          return;
-        }
-
-        if (registration.installing) {
-          const outcome = await waitForInstallingWorker(registration.installing);
-          if (outcome === 'installed') {
-            setNeedRefresh(true);
-            setCheckStatus('update-available');
-            setDismissed(false);
-            return;
-          }
-        }
-
-        if (!silent) {
-          setCheckStatus('up-to-date');
-        }
-      } catch {
-        if (!silent) {
-          setCheckStatus('error');
+        const [result] = await Promise.all([runUpdateCheck(), wait(MIN_MANUAL_CHECK_MS)]);
+        if (mountedRef.current) {
+          setCheckStatus((prev) => (prev === 'update-available' ? prev : result));
         }
       } finally {
-        checkingRef.current = false;
+        manualCheckingRef.current = false;
       }
     },
-    [needRefresh, setNeedRefresh],
+    [needRefresh, runUpdateCheck],
   );
 
   // Auto-check when returning to foreground or coming back online (throttled)
