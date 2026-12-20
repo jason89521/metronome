@@ -54,8 +54,8 @@ function StepperRow({ label, value, min, max, unitSuffix, onChange }: StepperRow
   };
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#424242] bg-[#2a2a2a] px-3.5 py-3">
-      <span className="text-sm font-medium text-[#e5e5e5]">{label}</span>
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-card px-3.5 py-3">
+      <span className="text-sm font-medium text-foreground">{label}</span>
 
       <div className="flex items-center gap-1.5">
         <button
@@ -63,7 +63,7 @@ function StepperRow({ label, value, min, max, unitSuffix, onChange }: StepperRow
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
           aria-label={`減少${label}`}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4c4c4c] bg-[#343434] text-[#d6d6d6] transition hover:border-[#6a6a6a] active:scale-90 disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
         >
           <Minus className="h-4 w-4" />
         </button>
@@ -83,7 +83,7 @@ function StepperRow({ label, value, min, max, unitSuffix, onChange }: StepperRow
             }
           }}
           onBlur={commit}
-          className="h-8 w-14 rounded-lg border border-[#4c4c4c] bg-[#1b1b1b] text-center text-sm font-medium tabular-nums text-[#a6ff1a] outline-none focus:border-[#a6ff1a]"
+          className="h-8 w-14 rounded-lg border border-border bg-background text-center text-sm font-medium tabular-nums text-primary outline-none focus:border-primary"
         />
 
         <button
@@ -91,12 +91,12 @@ function StepperRow({ label, value, min, max, unitSuffix, onChange }: StepperRow
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
           aria-label={`增加${label}`}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4c4c4c] bg-[#343434] text-[#d6d6d6] transition hover:border-[#6a6a6a] active:scale-90 disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
         >
           <Plus className="h-4 w-4" />
         </button>
 
-        <span className="ml-1 min-w-[2.25rem] text-xs text-[#9e9e9e]">{unitSuffix}</span>
+        <span className="ml-1 min-w-[2.25rem] text-xs text-muted-foreground">{unitSuffix}</span>
       </div>
     </div>
   );
@@ -130,7 +130,7 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
         <div
           role="tablist"
           aria-label="計時模式選擇"
-          className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#454545] bg-[#1b1b1b] p-1"
+          className="grid grid-cols-3 gap-1.5 rounded-xl border border-border-subtle bg-background p-1"
         >
           {MODE_OPTIONS.map((option) => {
             const active = timer.mode === option.id;
@@ -143,8 +143,8 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
                 onClick={() => setMode(option.id)}
                 className={`rounded-lg py-2 text-xs font-medium tracking-wide transition active:scale-[0.98] sm:text-sm ${
                   active
-                    ? 'bg-[#a6ff1a] text-[#1b1b1b] shadow-sm'
-                    : 'text-[#bdbdbd] hover:text-white'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-foreground-secondary hover:text-white'
                 }`}
               >
                 {option.label}
@@ -154,9 +154,9 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
         </div>
 
         {timer.mode === 'off' && (
-          <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-6 text-center">
-            <p className="text-sm text-[#cfcfcf]">目前未啟用計時結束</p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#8a8a8a]">
+          <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-6 text-center">
+            <p className="text-sm text-foreground-secondary">目前未啟用計時結束</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
               可設定播放指定「小節數」或「時間（分／秒）」後自動停止，並可與練習模式同時搭配使用。
             </p>
           </div>
@@ -183,8 +183,8 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
                     onClick={() => onChangeTimer({ ...timer, bars })}
                     className={`rounded-lg border py-1.5 text-xs font-medium tabular-nums transition active:scale-95 ${
                       active
-                        ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                        : 'border-[#444444] bg-[#2a2a2a] text-[#bdbdbd] hover:border-[#666666] hover:text-white'
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong hover:text-white'
                     }`}
                   >
                     {bars} 小節
@@ -193,8 +193,8 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
               })}
             </div>
 
-            <div className="rounded-xl border border-[#3d3d3d] bg-[#1f1f1f] px-3.5 py-2.5 text-xs leading-relaxed text-[#9e9e9e]">
-              播放滿 <span className="text-[#a6ff1a]">{timer.bars} 小節</span> 後自動停止播放。
+            <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+              播放滿 <span className="text-primary">{timer.bars} 小節</span> 後自動停止播放。
             </div>
           </div>
         )}
@@ -237,8 +237,8 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
                     }
                     className={`rounded-lg border py-1.5 text-xs font-medium tabular-nums transition active:scale-95 ${
                       active
-                        ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                        : 'border-[#444444] bg-[#2a2a2a] text-[#bdbdbd] hover:border-[#666666] hover:text-white'
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong hover:text-white'
                     }`}
                   >
                     {preset.label}
@@ -247,9 +247,9 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
               })}
             </div>
 
-            <div className="rounded-xl border border-[#3d3d3d] bg-[#1f1f1f] px-3.5 py-2.5 text-xs leading-relaxed text-[#9e9e9e]">
+            <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
               倒數{' '}
-              <span className="text-[#a6ff1a]">
+              <span className="text-primary">
                 {formatDurationSummary(timer.minutes, timer.seconds)}
               </span>{' '}
               歸零後，待當下小節完整播完即自動停止（若於休息中歸零則直接結束）。

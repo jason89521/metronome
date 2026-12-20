@@ -37,7 +37,7 @@ export function TopBar({
   const volumePercent = Math.round(effectiveVolume * 100);
 
   return (
-    <header className="grid grid-cols-[1fr_auto_1fr] items-center bg-[#2b2b2b] px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 border-b-2 border-[#a6ff1a]">
+    <header className="grid grid-cols-[1fr_auto_1fr] items-center bg-card px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 border-b-2 border-primary">
       {/* Left: Collapsible volume trigger + shadcn/ui popover */}
       <div className="flex items-center justify-start">
         <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -46,14 +46,14 @@ export function TopBar({
             aria-label="音量控制"
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition active:scale-90 ${
               isOpen
-                ? 'border-[#a6ff1a] bg-[#363636] text-[#a6ff1a]'
+                ? 'border-primary bg-surface-elevated text-primary'
                 : isSilent
-                  ? 'border-[#ff5c5c]/70 text-[#ff5c5c] hover:border-[#ff5c5c]'
-                  : 'border-[#8a8a8a]/70 text-[#cfcfcf] hover:border-[#a6ff1a] hover:text-[#a6ff1a]'
+                  ? 'border-destructive/70 text-destructive hover:border-destructive'
+                  : 'border-muted-foreground/70 text-foreground-secondary hover:border-primary hover:text-primary'
             }`}
           >
             {isSilent ? (
-              <VolumeX className="h-4 w-4 text-[#ff5c5c]" strokeWidth={1.8} />
+              <VolumeX className="h-4 w-4 text-destructive" strokeWidth={1.8} />
             ) : (
               <Volume2 className="h-4 w-4" strokeWidth={1.8} />
             )}
@@ -63,7 +63,7 @@ export function TopBar({
             align="start"
             sideOffset={10}
             aria-label="音量調整"
-            className="w-auto flex-row items-center gap-3 rounded-2xl border border-[#4a4a4a] bg-[#262626] px-3 py-2 text-[#e8e8e8] shadow-[0_12px_32px_rgba(0,0,0,0.6)] ring-0"
+            className="w-auto flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2 text-foreground shadow-[0_12px_32px_rgba(0,0,0,0.6)] ring-0"
           >
             <button
               type="button"
@@ -72,8 +72,8 @@ export function TopBar({
               aria-pressed={isSilent}
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-90 ${
                 isSilent
-                  ? 'bg-[#ff5c5c]/15 text-[#ff5c5c]'
-                  : 'bg-[#363636] text-[#d6d6d6] hover:text-white'
+                  ? 'bg-destructive/15 text-destructive'
+                  : 'bg-surface-elevated text-foreground-secondary hover:text-white'
               }`}
             >
               {isSilent ? (
@@ -134,7 +134,7 @@ export function TopBar({
                   y="0"
                   width="100"
                   height="20"
-                  fill="#4a4a4a"
+                  fill="var(--border)"
                   clipPath={`url(#${clipPathId})`}
                 />
                 <rect
@@ -142,13 +142,13 @@ export function TopBar({
                   y="0"
                   width={effectiveVolume * 100}
                   height="20"
-                  fill="#d8ff3b"
+                  fill="var(--primary)"
                   clipPath={`url(#${clipPathId})`}
                 />
               </svg>
             </div>
 
-            <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-[#bdbdbd]">
+            <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-foreground-secondary">
               {volumePercent}%
             </span>
           </PopoverContent>
@@ -156,7 +156,9 @@ export function TopBar({
       </div>
 
       {/* Center: Title */}
-      <h1 className="text-center text-lg font-light tracking-[0.14em] text-[#d6d6d6]">Metronome</h1>
+      <h1 className="text-center text-lg font-light tracking-[0.14em] text-foreground-secondary">
+        Metronome
+      </h1>
 
       {/* Right: Settings button */}
       <div className="flex justify-end">
@@ -164,13 +166,13 @@ export function TopBar({
           type="button"
           onClick={onOpenSettings}
           aria-label={hasUpdate ? '開啟設定（有新版本可用）' : '開啟設定'}
-          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#8a8a8a]/70 text-[#cfcfcf] transition active:scale-90 hover:border-[#a6ff1a] hover:text-[#a6ff1a]"
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-muted-foreground/70 text-foreground-secondary transition active:scale-90 hover:border-primary hover:text-primary"
         >
           <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />
           {hasUpdate && (
             <span
               aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#a6ff1a] ring-2 ring-[#2b2b2b]"
+              className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-card"
             />
           )}
         </button>

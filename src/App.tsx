@@ -253,7 +253,7 @@ export default function App() {
   }, [applyUpdate, stop]);
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#1b1b1b]">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
       <TopBar
         volume={settings.volume}
         muted={settings.muted}

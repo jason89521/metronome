@@ -65,7 +65,7 @@ export function ChordCycleSheet({
         <div
           role="tablist"
           aria-label="轉調開關"
-          className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#454545] bg-[#1b1b1b] p-1"
+          className="grid grid-cols-2 gap-1.5 rounded-xl border border-border-subtle bg-background p-1"
         >
           {[
             { enabled: false, label: '關閉' },
@@ -81,8 +81,8 @@ export function ChordCycleSheet({
                 onClick={() => update({ enabled: option.enabled })}
                 className={`rounded-lg py-2 text-xs font-medium tracking-wide transition active:scale-[0.98] sm:text-sm ${
                   active
-                    ? 'bg-[#a6ff1a] text-[#1b1b1b] shadow-sm'
-                    : 'text-[#bdbdbd] hover:text-white'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-foreground-secondary hover:text-white'
                 }`}
               >
                 {option.label}
@@ -92,9 +92,9 @@ export function ChordCycleSheet({
         </div>
 
         {!chordCycle.enabled ? (
-          <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-6 text-center">
-            <p className="text-sm text-[#cfcfcf]">目前未啟用轉調提示</p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#8a8a8a]">
+          <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-6 text-center">
+            <p className="text-sm text-foreground-secondary">目前未啟用轉調提示</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
               開啟後上方節拍圓點會切換為大字體和弦顯示與下一個和弦預告，適合練習 12 調 Lick 與 ii–V
               轉調循環。
             </p>
@@ -103,7 +103,7 @@ export function ChordCycleSheet({
           <div className="flex flex-col gap-3">
             {/* Template */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-[#9e9e9e]">進行模板</span>
+              <span className="text-xs font-medium text-muted-foreground">進行模板</span>
               <div className="grid grid-cols-2 gap-1.5">
                 {CHORD_TEMPLATE_OPTIONS.map((opt) => {
                   const active = chordCycle.template === opt.id;
@@ -114,18 +114,20 @@ export function ChordCycleSheet({
                       onClick={() => update({ template: opt.id })}
                       className={`flex flex-col items-center rounded-xl border px-3 py-2 text-center transition active:scale-[0.98] ${
                         active
-                          ? 'border-[#a6ff1a] bg-[#a6ff1a]/12 text-[#f0f0f0]'
-                          : 'border-[#424242] bg-[#2a2a2a] text-[#bdbdbd] hover:border-[#5c5c5c]'
+                          ? 'border-primary bg-primary/12 text-foreground'
+                          : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
                       }`}
                     >
                       <span
                         className={`text-xs font-medium sm:text-sm ${
-                          active ? 'text-[#a6ff1a]' : 'text-[#e5e5e5]'
+                          active ? 'text-primary' : 'text-foreground'
                         }`}
                       >
                         {opt.label}
                       </span>
-                      <span className="mt-0.5 text-[11px] text-[#8a8a8a]">{opt.example}</span>
+                      <span className="mt-0.5 text-[11px] text-muted-foreground">
+                        {opt.example}
+                      </span>
                     </button>
                   );
                 })}
@@ -135,7 +137,7 @@ export function ChordCycleSheet({
             {/* Chord Quality (only for single template) */}
             {chordCycle.template === 'single' && (
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[#9e9e9e]">和弦品質</span>
+                <span className="text-xs font-medium text-muted-foreground">和弦品質</span>
                 <div className="grid grid-cols-5 gap-1.5">
                   {CHORD_QUALITY_OPTIONS.map((opt) => {
                     const active = chordCycle.quality === opt.id;
@@ -146,8 +148,8 @@ export function ChordCycleSheet({
                         onClick={() => update({ quality: opt.id })}
                         className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
                           active
-                            ? 'border-[#a6ff1a] bg-[#a6ff1a] text-[#1b1b1b]'
-                            : 'border-[#424242] bg-[#2a2a2a] text-[#d0d0d0] hover:border-[#5c5c5c]'
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
                         }`}
                       >
                         {opt.label}
@@ -160,7 +162,7 @@ export function ChordCycleSheet({
 
             {/* Start Key */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-[#9e9e9e]">
+              <span className="text-xs font-medium text-muted-foreground">
                 起始調{chordCycle.template === 'ii-V' ? '（大調主音）' : ''}
               </span>
               <div className="grid grid-cols-6 gap-1.5">
@@ -173,8 +175,8 @@ export function ChordCycleSheet({
                       onClick={() => update({ startKeyIndex: idx })}
                       className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
                         active
-                          ? 'border-[#a6ff1a] bg-[#a6ff1a] text-[#1b1b1b]'
-                          : 'border-[#424242] bg-[#2a2a2a] text-[#d6d6d6] hover:border-[#5c5c5c]'
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
                       }`}
                     >
                       {keyName}
@@ -186,7 +188,7 @@ export function ChordCycleSheet({
 
             {/* Root Movement */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-[#9e9e9e]">移動規則</span>
+              <span className="text-xs font-medium text-muted-foreground">移動規則</span>
               <div className="grid grid-cols-4 gap-1.5">
                 {KEY_MOVEMENT_OPTIONS.map((opt) => {
                   const active = chordCycle.movement === opt.id;
@@ -197,8 +199,8 @@ export function ChordCycleSheet({
                       onClick={() => update({ movement: opt.id })}
                       className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
                         active
-                          ? 'border-[#a6ff1a] bg-[#a6ff1a] text-[#1b1b1b]'
-                          : 'border-[#424242] bg-[#2a2a2a] text-[#d0d0d0] hover:border-[#5c5c5c]'
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
                       }`}
                     >
                       {opt.label}
@@ -211,7 +213,7 @@ export function ChordCycleSheet({
             {/* Direction (hidden when random) */}
             {chordCycle.movement !== 'random' && (
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[#9e9e9e]">方向</span>
+                <span className="text-xs font-medium text-muted-foreground">方向</span>
                 <div className="grid grid-cols-3 gap-1.5">
                   {KEY_DIRECTION_OPTIONS.map((opt) => {
                     const active = chordCycle.direction === opt.id;
@@ -222,8 +224,8 @@ export function ChordCycleSheet({
                         onClick={() => update({ direction: opt.id })}
                         className={`rounded-lg border py-1.5 text-xs font-medium transition active:scale-95 ${
                           active
-                            ? 'border-[#a6ff1a] bg-[#a6ff1a] text-[#1b1b1b]'
-                            : 'border-[#424242] bg-[#2a2a2a] text-[#d0d0d0] hover:border-[#5c5c5c]'
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border-subtle bg-card text-foreground-secondary hover:border-border-strong'
                         }`}
                       >
                         {opt.label}
@@ -235,9 +237,9 @@ export function ChordCycleSheet({
             )}
 
             {/* Bars per chord */}
-            <div className="flex flex-col gap-2 rounded-xl border border-[#424242] bg-[#2a2a2a] px-3.5 py-3">
+            <div className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-card px-3.5 py-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-[#e5e5e5]">每和弦長度</span>
+                <span className="text-sm font-medium text-foreground">每和弦長度</span>
 
                 <div className="flex items-center gap-1.5">
                   <button
@@ -251,7 +253,7 @@ export function ChordCycleSheet({
                       }
                     }}
                     aria-label="減少每和弦長度"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4c4c4c] bg-[#343434] text-[#d6d6d6] transition hover:border-[#6a6a6a] active:scale-90 disabled:opacity-30"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -259,8 +261,8 @@ export function ChordCycleSheet({
                   <span
                     className={`min-w-[3.75rem] text-center text-sm font-medium tabular-nums ${
                       isCustomIntegerBars || chordCycle.barsPerChord === 0.5
-                        ? 'text-[#a6ff1a]'
-                        : 'text-[#a6ff1a]'
+                        ? 'text-primary'
+                        : 'text-primary'
                     }`}
                   >
                     {chordCycle.barsPerChord === 0.5 ? '半小節' : `${integerBars} 小節`}
@@ -277,7 +279,7 @@ export function ChordCycleSheet({
                       }
                     }}
                     aria-label="增加每和弦長度"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4c4c4c] bg-[#343434] text-[#d6d6d6] transition hover:border-[#6a6a6a] active:scale-90 disabled:opacity-30"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -294,8 +296,8 @@ export function ChordCycleSheet({
                       onClick={() => update({ barsPerChord: preset.value })}
                       className={`rounded-lg border py-1 text-xs font-medium transition active:scale-95 ${
                         active
-                          ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                          : 'border-[#484848] bg-[#1f1f1f] text-[#bdbdbd] hover:border-[#626262]'
+                          ? 'border-primary bg-primary/15 text-primary'
+                          : 'border-border bg-background text-foreground-secondary hover:border-border-strong'
                       }`}
                     >
                       {preset.label}
@@ -306,9 +308,9 @@ export function ChordCycleSheet({
             </div>
 
             {/* Live sequence preview */}
-            <div className="rounded-xl border border-[#3d3d3d] bg-[#1f1f1f] px-3.5 py-2.5 text-xs leading-relaxed text-[#9e9e9e]">
-              <span className="mr-1.5 text-[#7c7c7c]">順序預覽</span>
-              <span className="font-medium text-[#e5e5e5]">
+            <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+              <span className="mr-1.5 text-foreground-subtle">順序預覽</span>
+              <span className="font-medium text-foreground">
                 {previewChords.join(' → ')}
                 {chordCycle.movement !== 'random' ? ' …' : ''}
               </span>

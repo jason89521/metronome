@@ -36,10 +36,10 @@ function MiniAccentDots({ accents }: { accents: BeatAccent[] }) {
       {accents.map((accent, idx) => {
         const dotClass =
           accent === 'accent'
-            ? 'bg-[#a6ff1a] shadow-[0_0_4px_rgba(166,255,26,0.5)]'
+            ? 'bg-primary shadow-[0_0_4px_rgba(166,255,26,0.5)]'
             : accent === 'normal'
-              ? 'bg-[#a6ff1a]/45'
-              : 'border border-[#666666] bg-transparent';
+              ? 'bg-primary/45'
+              : 'border border-border-strong bg-transparent';
         return (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: beat position is the stable identity
@@ -144,17 +144,17 @@ export function PresetsSheet({
       <div className="flex flex-col gap-3.5">
         {/* One-tap update banner when active preset differs from current settings */}
         {activePreset && isModified && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#a6ff1a]/40 bg-[#a6ff1a]/10 px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 px-3.5 py-2.5">
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[#e8e8e8]">
+              <p className="truncate text-xs font-medium text-foreground">
                 目前設定與「{activePreset.name}」不同
               </p>
-              <p className="text-[11px] text-[#a6ff1a]/80">可覆蓋更新此預設，或於下方另存新預設</p>
+              <p className="text-[11px] text-primary/80">可覆蓋更新此預設，或於下方另存新預設</p>
             </div>
             <button
               type="button"
               onClick={() => handleOverwrite(activePreset.id)}
-              className="shrink-0 rounded-lg bg-[#a6ff1a] px-3 py-1.5 text-xs font-semibold text-[#1b1b1b] transition hover:bg-[#b8ff47] active:scale-95"
+              className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover active:scale-95"
             >
               覆蓋更新
             </button>
@@ -170,12 +170,12 @@ export function PresetsSheet({
             maxLength={40}
             placeholder="輸入名稱以儲存目前設定…"
             aria-label="新預設名稱"
-            className="min-w-0 flex-1 rounded-xl border border-[#4a4a4a] bg-[#1b1b1b] px-3.5 py-2.5 text-sm text-[#ececec] placeholder-[#787878] outline-none transition focus:border-[#a6ff1a]"
+            className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder-foreground-subtle outline-none transition focus:border-primary"
           />
           <button
             type="submit"
             disabled={!newName.trim()}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#a6ff1a] px-3.5 py-2.5 text-sm font-semibold text-[#1b1b1b] transition hover:bg-[#b8ff47] active:scale-95 disabled:bg-[#3a3a3a] disabled:text-[#787878]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover active:scale-95 disabled:bg-accent disabled:text-foreground-subtle"
           >
             <Plus className="h-4 w-4" strokeWidth={2.4} />
             儲存
@@ -185,9 +185,9 @@ export function PresetsSheet({
         {/* Preset list */}
         <div className="max-h-[45dvh] overflow-y-auto overscroll-contain">
           {presets.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-7 text-center">
-              <p className="text-sm text-[#bdbdbd]">尚未儲存任何預設</p>
-              <p className="mt-1 text-xs leading-relaxed text-[#828282]">
+            <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-7 text-center">
+              <p className="text-sm text-foreground-secondary">尚未儲存任何預設</p>
+              <p className="mt-1 text-xs leading-relaxed text-foreground-subtle">
                 將目前的
                 BPM、拍號、重音、切分、音色、練習模式與計時設定命名儲存後，即可隨時一鍵切換。
               </p>
@@ -204,7 +204,7 @@ export function PresetsSheet({
                   return (
                     <li
                       key={preset.id}
-                      className="rounded-xl border border-[#a6ff1a]/70 bg-[#2f2f2f] p-2.5"
+                      className="rounded-xl border border-primary/70 bg-secondary p-2.5"
                     >
                       <form onSubmit={handleCommitRename} className="flex items-center gap-2">
                         <input
@@ -221,13 +221,13 @@ export function PresetsSheet({
                               setEditingName('');
                             }
                           }}
-                          className="min-w-0 flex-1 rounded-lg border border-[#525252] bg-[#1b1b1b] px-3 py-1.5 text-sm text-white outline-none focus:border-[#a6ff1a]"
+                          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-white outline-none focus:border-primary"
                         />
                         <button
                           type="submit"
                           disabled={!editingName.trim()}
                           aria-label="儲存新名稱"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#a6ff1a] text-[#1b1b1b] transition active:scale-90 disabled:bg-[#444] disabled:text-[#777]"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition active:scale-90 disabled:bg-border-subtle disabled:text-foreground-subtle"
                         >
                           <Check className="h-4 w-4" strokeWidth={2.4} />
                         </button>
@@ -238,7 +238,7 @@ export function PresetsSheet({
                             setEditingName('');
                           }}
                           aria-label="取消重新命名"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#3c3c3c] text-[#bdbdbd] transition hover:text-white active:scale-90"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-elevated text-foreground-secondary transition hover:text-white active:scale-90"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -252,8 +252,8 @@ export function PresetsSheet({
                     key={preset.id}
                     className={`flex items-center gap-2 rounded-xl border p-2.5 transition ${
                       isActive
-                        ? 'border-[#a6ff1a]/80 bg-[#a6ff1a]/10'
-                        : 'border-[#454545] bg-[#303030] hover:border-[#606060]'
+                        ? 'border-primary/80 bg-primary/10'
+                        : 'border-border-subtle bg-secondary hover:border-border-strong'
                     }`}
                   >
                     {/* Main clickable area: load preset and close */}
@@ -266,18 +266,18 @@ export function PresetsSheet({
                       className="min-w-0 flex-1 rounded-lg px-1.5 py-0.5 text-left transition active:scale-[0.99]"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-[#ececec]">
+                        <span className="truncate text-sm font-medium text-foreground">
                           {preset.name}
                         </span>
                         {isActive && (
-                          <span className="shrink-0 rounded-full bg-[#a6ff1a]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#a6ff1a]">
+                          <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
                             使用中
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-[#9e9e9e]">
-                        <span className="font-medium text-[#d4d4d4]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-muted-foreground">
+                        <span className="font-medium text-foreground-secondary">
                           {preset.settings.bpm} BPM
                         </span>
                         <span aria-hidden="true">·</span>
@@ -291,7 +291,7 @@ export function PresetsSheet({
                         {preset.settings.trainer.mode === 'tempo' && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#a6ff1a]">
+                            <span className="text-primary">
                               加速 +{preset.settings.trainer.tempo.bpmStep}
                             </span>
                           </>
@@ -299,7 +299,7 @@ export function PresetsSheet({
                         {preset.settings.trainer.mode === 'mute' && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#a6ff1a]">
+                            <span className="text-primary">
                               靜音 {preset.settings.trainer.mute.playBars}:
                               {preset.settings.trainer.mute.muteBars}
                             </span>
@@ -308,7 +308,7 @@ export function PresetsSheet({
                         {preset.settings.timer.mode === 'bars' && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#a6ff1a]">
+                            <span className="text-primary">
                               計時 {preset.settings.timer.bars}小節
                             </span>
                           </>
@@ -316,7 +316,7 @@ export function PresetsSheet({
                         {preset.settings.timer.mode === 'time' && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#a6ff1a]">
+                            <span className="text-primary">
                               計時{' '}
                               {preset.settings.timer.minutes === 0
                                 ? `${preset.settings.timer.seconds}s`
@@ -327,7 +327,7 @@ export function PresetsSheet({
                         {preset.settings.chordCycle.enabled && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#a6ff1a]">
+                            <span className="text-primary">
                               轉調{' '}
                               {getTemplateShortLabel(
                                 preset.settings.chordCycle.template,
@@ -352,7 +352,7 @@ export function PresetsSheet({
                               onDeletePreset(preset.id);
                               setConfirmDeleteId(null);
                             }}
-                            className="rounded-lg bg-[#e5484d] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#f05459] active:scale-95"
+                            className="rounded-lg bg-destructive px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-destructive active:scale-95"
                           >
                             確認刪除
                           </button>
@@ -360,7 +360,7 @@ export function PresetsSheet({
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
                             aria-label="取消刪除"
-                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#3c3c3c] text-[#bdbdbd] transition hover:text-white active:scale-90"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-elevated text-foreground-secondary transition hover:text-white active:scale-90"
                           >
                             <X className="h-4 w-4" />
                           </button>
@@ -374,8 +374,8 @@ export function PresetsSheet({
                             aria-label={`以目前設定覆蓋更新 ${preset.name}`}
                             className={`flex h-8 w-8 items-center justify-center rounded-lg transition active:scale-90 ${
                               isJustUpdated
-                                ? 'bg-[#a6ff1a]/20 text-[#a6ff1a]'
-                                : 'text-[#9e9e9e] hover:bg-white/10 hover:text-white'
+                                ? 'bg-primary/20 text-primary'
+                                : 'text-muted-foreground hover:bg-white/10 hover:text-white'
                             }`}
                           >
                             {isJustUpdated ? (
@@ -389,7 +389,7 @@ export function PresetsSheet({
                             onClick={() => handleStartRename(preset)}
                             title="重新命名"
                             aria-label={`重新命名 ${preset.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9e9e9e] transition hover:bg-white/10 hover:text-white active:scale-90"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-white/10 hover:text-white active:scale-90"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -401,7 +401,7 @@ export function PresetsSheet({
                             }}
                             title="刪除預設"
                             aria-label={`刪除 ${preset.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9e9e9e] transition hover:bg-[#e5484d]/15 hover:text-[#ff6b6b] active:scale-90"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive active:scale-90"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

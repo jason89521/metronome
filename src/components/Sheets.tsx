@@ -70,9 +70,9 @@ export function BpmSheet({ open, bpm, onChangeBpm, onClose }: BpmSheetProps) {
             }}
             onBlur={commitInput}
             aria-label="輸入 BPM 數值"
-            className="w-32 rounded-xl border border-[#525252] bg-[#1b1b1b] px-4 py-2.5 text-center text-4xl font-light tabular-nums text-[#a6ff1a] outline-none focus:border-[#a6ff1a]"
+            className="w-32 rounded-xl border border-border bg-background px-4 py-2.5 text-center text-4xl font-light tabular-nums text-primary outline-none focus:border-primary"
           />
-          <span className="text-sm tracking-widest text-[#9e9e9e]">BPM</span>
+          <span className="text-sm tracking-widest text-muted-foreground">BPM</span>
         </form>
 
         <div className="flex flex-col gap-2">
@@ -85,14 +85,14 @@ export function BpmSheet({ open, bpm, onChangeBpm, onClose }: BpmSheetProps) {
             aria-label="BPM 滑桿"
             className="lime-slider w-full"
           />
-          <div className="flex justify-between text-xs tabular-nums text-[#8a8a8a]">
+          <div className="flex justify-between text-xs tabular-nums text-muted-foreground">
             <span>{MIN_BPM}</span>
             <span>{MAX_BPM}</span>
           </div>
         </div>
 
         <div>
-          <p className="mb-2 text-xs text-[#9e9e9e]">常用速度</p>
+          <p className="mb-2 text-xs text-muted-foreground">常用速度</p>
           <div className="grid grid-cols-3 gap-2">
             {BPM_PRESETS.map((preset) => (
               <button
@@ -101,8 +101,8 @@ export function BpmSheet({ open, bpm, onChangeBpm, onClose }: BpmSheetProps) {
                 onClick={() => onChangeBpm(preset)}
                 className={`rounded-lg border py-2.5 text-sm font-medium tabular-nums transition active:scale-95 ${
                   bpm === preset
-                    ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                    : 'border-[#454545] bg-[#303030] text-[#d6d6d6] hover:border-[#666]'
+                    ? 'border-primary bg-primary/15 text-primary'
+                    : 'border-border-subtle bg-secondary text-foreground-secondary hover:border-border-strong'
                 }`}
               >
                 {preset}
@@ -147,7 +147,7 @@ export function TimeSignatureSheet({
     <BottomSheet open={open} title="拍號 Time Signature" onClose={onClose}>
       <div className="flex flex-col gap-5">
         <div>
-          <p className="mb-2 text-xs text-[#9e9e9e]">常用拍號</p>
+          <p className="mb-2 text-xs text-muted-foreground">常用拍號</p>
           <div className="grid grid-cols-3 gap-2">
             {TIME_SIG_PRESETS.map((preset) => {
               const active = preset.beats === beatsPerBar && preset.unit === beatUnit;
@@ -158,8 +158,8 @@ export function TimeSignatureSheet({
                   onClick={() => onChangeTimeSignature(preset.beats, preset.unit)}
                   className={`rounded-lg border py-2.5 text-base font-light tracking-wider transition active:scale-95 ${
                     active
-                      ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                      : 'border-[#454545] bg-[#303030] text-[#e0e0e0] hover:border-[#666]'
+                      ? 'border-primary bg-primary/15 text-primary'
+                      : 'border-border-subtle bg-secondary text-foreground-secondary hover:border-border-strong'
                   }`}
                 >
                   {preset.beats}/{preset.unit}
@@ -170,7 +170,7 @@ export function TimeSignatureSheet({
         </div>
 
         <div>
-          <p className="mb-2 text-xs text-[#9e9e9e]">每小節拍數（分子 1–12）</p>
+          <p className="mb-2 text-xs text-muted-foreground">每小節拍數（分子 1–12）</p>
           <div className="grid grid-cols-6 gap-2">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((num) => {
               const active = num === beatsPerBar;
@@ -181,8 +181,8 @@ export function TimeSignatureSheet({
                   onClick={() => onChangeTimeSignature(num, beatUnit)}
                   className={`rounded-lg border py-2.5 text-sm font-medium tabular-nums transition active:scale-95 ${
                     active
-                      ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                      : 'border-[#454545] bg-[#303030] text-[#d6d6d6] hover:border-[#666]'
+                      ? 'border-primary bg-primary/15 text-primary'
+                      : 'border-border-subtle bg-secondary text-foreground-secondary hover:border-border-strong'
                   }`}
                 >
                   {num}
@@ -193,7 +193,7 @@ export function TimeSignatureSheet({
         </div>
 
         <div>
-          <p className="mb-2 text-xs text-[#9e9e9e]">拍值（分母）</p>
+          <p className="mb-2 text-xs text-muted-foreground">拍值（分母）</p>
           <div className="grid grid-cols-3 gap-2">
             {BEAT_UNITS.map((unit) => {
               const active = unit === beatUnit;
@@ -204,8 +204,8 @@ export function TimeSignatureSheet({
                   onClick={() => onChangeTimeSignature(beatsPerBar, unit)}
                   className={`rounded-lg border py-2.5 text-sm font-medium tabular-nums transition active:scale-95 ${
                     active
-                      ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                      : 'border-[#454545] bg-[#303030] text-[#d6d6d6] hover:border-[#666]'
+                      ? 'border-primary bg-primary/15 text-primary'
+                      : 'border-border-subtle bg-secondary text-foreground-secondary hover:border-border-strong'
                   }`}
                 >
                   {unit}
@@ -249,8 +249,8 @@ export function SubdivisionSheet({
               }}
               className={`flex flex-col items-center justify-center gap-2 rounded-xl border px-3 py-4 transition active:scale-95 ${
                 active
-                  ? 'border-[#a6ff1a] bg-[#a6ff1a]/15 text-[#a6ff1a]'
-                  : 'border-[#454545] bg-[#303030] text-[#e0e0e0] hover:border-[#666]'
+                  ? 'border-primary bg-primary/15 text-primary'
+                  : 'border-border-subtle bg-secondary text-foreground-secondary hover:border-border-strong'
               }`}
             >
               <SubdivisionIcon subdivision={option.value} className="h-9 w-12" />
@@ -317,7 +317,7 @@ export function SettingsSheet({
     <BottomSheet open={open} title="音色與設定" onClose={onClose}>
       <div className="flex flex-col gap-5">
         <div>
-          <p className="mb-2.5 text-xs text-[#9e9e9e]">節拍音色（點擊可即時試聽）</p>
+          <p className="mb-2.5 text-xs text-muted-foreground">節拍音色（點擊可即時試聽）</p>
           <div className="flex flex-col gap-2">
             {SOUND_OPTIONS.map((option) => {
               const active = option.id === soundProfile;
@@ -328,15 +328,15 @@ export function SettingsSheet({
                   onClick={() => onSelectSound(option.id)}
                   className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition active:scale-[0.98] ${
                     active
-                      ? 'border-[#a6ff1a] bg-[#a6ff1a]/12 text-white'
-                      : 'border-[#454545] bg-[#303030] text-[#d6d6d6] hover:border-[#666]'
+                      ? 'border-primary bg-primary/12 text-white'
+                      : 'border-border-subtle bg-secondary text-foreground-secondary hover:border-border-strong'
                   }`}
                 >
                   <div>
                     <div className="text-sm font-medium">{option.label}</div>
-                    <div className="text-xs text-[#9e9e9e]">{option.description}</div>
+                    <div className="text-xs text-muted-foreground">{option.description}</div>
                   </div>
-                  {active && <Check className="h-5 w-5 shrink-0 text-[#a6ff1a]" />}
+                  {active && <Check className="h-5 w-5 shrink-0 text-primary" />}
                 </button>
               );
             })}
@@ -344,13 +344,13 @@ export function SettingsSheet({
         </div>
 
         <div>
-          <p className="mb-2.5 text-xs text-[#9e9e9e]">版本與更新</p>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#454545] bg-[#303030] px-4 py-3">
+          <p className="mb-2.5 text-xs text-muted-foreground">版本與更新</p>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-secondary px-4 py-3">
             <div className="min-w-0">
-              <div className="text-sm font-medium tabular-nums text-[#e8e8e8]">v{appVersion}</div>
+              <div className="text-sm font-medium tabular-nums text-foreground">v{appVersion}</div>
               <div
                 aria-live="polite"
-                className={`mt-0.5 text-xs ${needRefresh ? 'text-[#a6ff1a]' : 'text-[#9e9e9e]'}`}
+                className={`mt-0.5 text-xs ${needRefresh ? 'text-primary' : 'text-muted-foreground'}`}
               >
                 {statusLabel}
               </div>
@@ -361,7 +361,7 @@ export function SettingsSheet({
                 type="button"
                 disabled={isUpdating}
                 onClick={onApplyUpdate}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#a6ff1a] px-3.5 py-2 text-xs font-semibold text-[#1b1b1b] transition active:scale-95 hover:bg-[#b8ff47] disabled:opacity-60"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition active:scale-95 hover:bg-primary-hover disabled:opacity-60"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`}
@@ -374,7 +374,7 @@ export function SettingsSheet({
                 type="button"
                 disabled={isChecking}
                 onClick={onCheckUpdate}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#525252] bg-[#242424] px-3.5 py-2 text-xs font-medium text-[#d6d6d6] transition active:scale-95 hover:border-[#a6ff1a] hover:text-[#a6ff1a] disabled:opacity-60"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground-secondary transition active:scale-95 hover:border-primary hover:text-primary disabled:opacity-60"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${isChecking ? 'animate-spin' : ''}`}
@@ -386,7 +386,7 @@ export function SettingsSheet({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#3d3d3d] bg-[#1f1f1f] px-4 py-3 text-xs leading-relaxed text-[#9e9e9e]">
+        <div className="rounded-xl border border-border-subtle bg-background px-4 py-3 text-xs leading-relaxed text-muted-foreground">
           <p>• 播放時會自動保持螢幕常亮，避免練習中途鎖屏。</p>
           <p>• 已支援 PWA 離線使用，可加入手機主畫面獨立開啟。</p>
         </div>

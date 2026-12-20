@@ -66,9 +66,9 @@ function NumberStepper({
   };
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-[#424242] bg-[#2a2a2a] px-3.5 py-3">
+    <div className="flex flex-col gap-1.5 rounded-xl border border-border-subtle bg-card px-3.5 py-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-[#e5e5e5]">{label}</span>
+        <span className="text-sm font-medium text-foreground">{label}</span>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -76,7 +76,7 @@ function NumberStepper({
             disabled={value <= min}
             onClick={() => onChange(Math.max(min, value - step))}
             aria-label={`減少${label}`}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4c4c4c] bg-[#343434] text-[#d6d6d6] transition hover:border-[#6a6a6a] active:scale-90 disabled:opacity-30"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -96,7 +96,7 @@ function NumberStepper({
               }
             }}
             onBlur={commit}
-            className="h-8 w-14 rounded-lg border border-[#4c4c4c] bg-[#1b1b1b] text-center text-sm font-medium tabular-nums text-[#a6ff1a] outline-none focus:border-[#a6ff1a]"
+            className="h-8 w-14 rounded-lg border border-border bg-background text-center text-sm font-medium tabular-nums text-primary outline-none focus:border-primary"
           />
 
           <button
@@ -104,7 +104,7 @@ function NumberStepper({
             disabled={value >= max}
             onClick={() => onChange(Math.min(max, value + step))}
             aria-label={`增加${label}`}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4c4c4c] bg-[#343434] text-[#d6d6d6] transition hover:border-[#6a6a6a] active:scale-90 disabled:opacity-30"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -112,7 +112,7 @@ function NumberStepper({
           {unitToggle ? (
             <fieldset
               aria-label={`${label}單位`}
-              className="ml-1 flex overflow-hidden rounded-lg border border-[#4c4c4c] bg-[#1b1b1b]"
+              className="ml-1 flex overflow-hidden rounded-lg border border-border bg-background"
             >
               {(['sec', 'min'] as TimeUnit[]).map((u) => {
                 const active = unitToggle.unit === u;
@@ -122,7 +122,9 @@ function NumberStepper({
                     type="button"
                     onClick={() => unitToggle.onChange(u)}
                     className={`px-2.5 py-1 text-xs font-medium transition ${
-                      active ? 'bg-[#a6ff1a] text-[#1b1b1b]' : 'text-[#a8a8a8] hover:text-white'
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-white'
                     }`}
                   >
                     {u === 'sec' ? '秒' : '分'}
@@ -131,12 +133,12 @@ function NumberStepper({
               })}
             </fieldset>
           ) : unitSuffix ? (
-            <span className="ml-1 min-w-[2.25rem] text-xs text-[#9e9e9e]">{unitSuffix}</span>
+            <span className="ml-1 min-w-[2.25rem] text-xs text-muted-foreground">{unitSuffix}</span>
           ) : null}
         </div>
       </div>
 
-      {hint && <p className="text-[11px] leading-relaxed text-[#8a8a8a]">{hint}</p>}
+      {hint && <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -171,7 +173,7 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
         <div
           role="tablist"
           aria-label="練習模式選擇"
-          className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#454545] bg-[#1b1b1b] p-1"
+          className="grid grid-cols-3 gap-1.5 rounded-xl border border-border-subtle bg-background p-1"
         >
           {MODE_OPTIONS.map((option) => {
             const active = trainer.mode === option.id;
@@ -184,8 +186,8 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
                 onClick={() => setMode(option.id)}
                 className={`rounded-lg py-2 text-xs font-medium tracking-wide transition active:scale-[0.98] sm:text-sm ${
                   active
-                    ? 'bg-[#a6ff1a] text-[#1b1b1b] shadow-sm'
-                    : 'text-[#bdbdbd] hover:text-white'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-foreground-secondary hover:text-white'
                 }`}
               >
                 {option.label}
@@ -195,9 +197,9 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
         </div>
 
         {trainer.mode === 'off' && (
-          <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-6 text-center">
-            <p className="text-sm text-[#cfcfcf]">目前未啟用練習模式</p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#8a8a8a]">
+          <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-6 text-center">
+            <p className="text-sm text-foreground-secondary">目前未啟用練習模式</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
               可於上方選擇「自動加速」進行定時休息並漸進提速，或「間隔靜音」訓練內在節奏感。
             </p>
           </div>
@@ -249,36 +251,38 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
               onChange={(targetBpm) => updateTempo({ targetBpm })}
             />
 
-            <div className="rounded-xl border border-[#3d3d3d] bg-[#1f1f1f] px-3.5 py-2.5 text-xs leading-relaxed text-[#9e9e9e]">
+            <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
               {trainer.tempo.restDuration > 0 ? (
                 <>
                   每練{' '}
-                  <span className="text-[#e5e5e5]">
+                  <span className="text-foreground">
                     {formatDurationLabel(
                       trainer.tempo.practiceDuration,
                       trainer.tempo.practiceUnit,
                     )}
                   </span>
                   （待當下小節結束）→ 休息{' '}
-                  <span className="text-[#e5e5e5]">
+                  <span className="text-foreground">
                     {formatDurationLabel(trainer.tempo.restDuration, trainer.tempo.restUnit)}
                   </span>
                   （含 1 小節預備拍）→{' '}
-                  <span className="text-[#a6ff1a]">+{trainer.tempo.bpmStep} BPM</span>，達{' '}
-                  <span className="text-[#e5e5e5]">{trainer.tempo.targetBpm} BPM</span> 後維持播放。
+                  <span className="text-primary">+{trainer.tempo.bpmStep} BPM</span>，達{' '}
+                  <span className="text-foreground">{trainer.tempo.targetBpm} BPM</span>{' '}
+                  後維持播放。
                 </>
               ) : (
                 <>
                   每練{' '}
-                  <span className="text-[#e5e5e5]">
+                  <span className="text-foreground">
                     {formatDurationLabel(
                       trainer.tempo.practiceDuration,
                       trainer.tempo.practiceUnit,
                     )}
                   </span>
                   （待當下小節結束）→ 不休息直接{' '}
-                  <span className="text-[#a6ff1a]">+{trainer.tempo.bpmStep} BPM</span>，達{' '}
-                  <span className="text-[#e5e5e5]">{trainer.tempo.targetBpm} BPM</span> 後維持播放。
+                  <span className="text-primary">+{trainer.tempo.bpmStep} BPM</span>，達{' '}
+                  <span className="text-foreground">{trainer.tempo.targetBpm} BPM</span>{' '}
+                  後維持播放。
                 </>
               )}
             </div>
@@ -305,9 +309,9 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
               onChange={(muteBars) => updateMute({ muteBars })}
             />
 
-            <div className="rounded-xl border border-[#3d3d3d] bg-[#1f1f1f] px-3.5 py-2.5 text-xs leading-relaxed text-[#9e9e9e]">
-              每播放 <span className="text-[#e5e5e5]">{trainer.mute.playBars} 小節</span> 後，靜音{' '}
-              <span className="text-[#a6ff1a]">{trainer.mute.muteBars} 小節</span>
+            <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+              每播放 <span className="text-foreground">{trainer.mute.playBars} 小節</span> 後，靜音{' '}
+              <span className="text-primary">{trainer.mute.muteBars} 小節</span>
               （靜音期間拍點燈號完全熄滅）並循環進行。
             </div>
           </div>

@@ -194,7 +194,7 @@ export function BeatIndicators({
   return (
     <section
       aria-label={chordCycle.enabled ? '轉調和弦顯示區' : '節拍指示區'}
-      className="flex min-h-0 flex-1 flex-col items-center justify-center bg-[#1b1b1b] px-5 py-4"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center bg-background px-5 py-4"
     >
       {activeChordDisplay ? (
         <button
@@ -204,7 +204,7 @@ export function BeatIndicators({
           className="group flex w-full max-w-md flex-col items-center justify-center rounded-2xl px-3 py-2 transition active:scale-[0.99]"
         >
           {activeChordDisplay.standby && (
-            <span className="mb-1 text-[11px] font-medium tracking-[0.18em] text-[#a6ff1a]/80 uppercase">
+            <span className="mb-1 text-[11px] font-medium tracking-[0.18em] text-primary/80 uppercase">
               即將開始
             </span>
           )}
@@ -217,12 +217,12 @@ export function BeatIndicators({
                   !activeChordDisplay.standby &&
                   idx === activeChordDisplay.activeChordIndex;
                 const chordColorClass = activeChordDisplay.standby
-                  ? 'text-[#8e8e8e]'
+                  ? 'text-muted-foreground'
                   : isPlaying
                     ? isChordActive
-                      ? 'text-[#f5f5f5]'
-                      : 'text-[#5a5a5a]'
-                    : 'text-[#dcdcdc]';
+                      ? 'text-foreground'
+                      : 'text-foreground-subtle'
+                    : 'text-foreground-secondary';
 
                 return (
                   <span
@@ -238,7 +238,7 @@ export function BeatIndicators({
               })}
               <span
                 aria-hidden="true"
-                className="col-start-2 row-start-1 text-3xl font-extralight text-[#454545] sm:text-4xl"
+                className="col-start-2 row-start-1 text-3xl font-extralight text-border-subtle sm:text-4xl"
               >
                 |
               </span>
@@ -247,10 +247,10 @@ export function BeatIndicators({
             <div
               className={`text-6xl leading-none font-semibold tracking-tight transition-colors duration-150 sm:text-7xl ${
                 activeChordDisplay.standby
-                  ? 'text-[#8e8e8e]'
+                  ? 'text-muted-foreground'
                   : isPlaying
-                    ? 'text-[#f5f5f5]'
-                    : 'text-[#dcdcdc]'
+                    ? 'text-foreground'
+                    : 'text-foreground-secondary'
               }`}
             >
               {activeChordDisplay.currentChords[0]}
@@ -260,23 +260,23 @@ export function BeatIndicators({
           {/* Subtle chord progress bar */}
           <div
             aria-hidden="true"
-            className="relative mt-4 h-1 w-48 overflow-hidden rounded-full bg-[#2c2c2c] sm:mt-5 sm:w-64"
+            className="relative mt-4 h-1 w-48 overflow-hidden rounded-full bg-card sm:mt-5 sm:w-64"
           >
             <div
-              className="h-full rounded-full bg-[#a6ff1a] transition-[width] duration-100 ease-out"
+              className="h-full rounded-full bg-primary transition-[width] duration-100 ease-out"
               style={{ width: `${activeChordDisplay.progressPercent}%` }}
             />
             {isPairedDisplay && (
-              <span className="absolute top-0 bottom-0 left-1/2 w-0.5 -translate-x-1/2 bg-[#1b1b1b]" />
+              <span className="absolute top-0 bottom-0 left-1/2 w-0.5 -translate-x-1/2 bg-background" />
             )}
           </div>
 
           {/* Next chord / key preview */}
           <div className="mt-3 flex items-baseline gap-2 sm:mt-3.5">
-            <span className="text-[11px] font-medium tracking-[0.16em] text-[#7c7c7c] uppercase">
+            <span className="text-[11px] font-medium tracking-[0.16em] text-foreground-subtle uppercase">
               NEXT
             </span>
-            <span className="text-xl font-medium tracking-tight text-[#a6ff1a]/90 sm:text-2xl">
+            <span className="text-xl font-medium tracking-tight text-primary/90 sm:text-2xl">
               {nextChordLabel}
             </span>
           </div>
@@ -294,18 +294,18 @@ export function BeatIndicators({
             let dotClass = '';
             if (isLightsOut) {
               dotClass = isMuted
-                ? 'border-2 border-[#3a3a3a] bg-transparent opacity-30 scale-95'
-                : 'bg-[#a6ff1a] opacity-12 scale-95';
+                ? 'border-2 border-border-subtle bg-transparent opacity-30 scale-95'
+                : 'bg-primary opacity-12 scale-95';
             } else if (isMuted) {
               dotClass = isActive
-                ? 'border-2 border-[#a6ff1a] bg-[#2a3319] scale-110 shadow-[0_0_20px_rgba(166,255,26,0.35)]'
-                : 'border-2 border-[#525252] bg-transparent opacity-60';
+                ? 'border-2 border-primary bg-primary-surface scale-110 shadow-[0_0_20px_rgba(166,255,26,0.35)]'
+                : 'border-2 border-border bg-transparent opacity-60';
             } else if (isPlaying) {
               dotClass = isActive
-                ? 'bg-[#b2ff2e] scale-115 shadow-[0_0_32px_rgba(166,255,26,0.65)]'
-                : 'bg-[#a6ff1a] opacity-25 scale-95';
+                ? 'bg-primary-hover scale-115 shadow-[0_0_32px_rgba(166,255,26,0.65)]'
+                : 'bg-primary opacity-25 scale-95';
             } else {
-              dotClass = 'bg-[#a6ff1a] opacity-95 hover:opacity-100';
+              dotClass = 'bg-primary opacity-95 hover:opacity-100';
             }
 
             return (
@@ -321,7 +321,7 @@ export function BeatIndicators({
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
-                    className="h-7 w-7 text-[#1b1b1b]"
+                    className="h-7 w-7 text-primary-foreground"
                     aria-hidden="true"
                   >
                     <path
@@ -334,7 +334,7 @@ export function BeatIndicators({
                   </svg>
                 )}
                 {isMuted && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#666666]" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-border-strong" aria-hidden="true" />
                 )}
               </button>
             );
@@ -347,14 +347,14 @@ export function BeatIndicators({
           aria-live="polite"
           className={`mt-4 max-w-full truncate rounded-full border px-3 py-1 text-xs font-medium tabular-nums tracking-wide sm:mt-6 ${
             statusBanner.accent
-              ? 'border-[#a6ff1a]/50 bg-[#a6ff1a]/12 text-[#a6ff1a]'
-              : 'border-[#3d3d3d] bg-[#242424] text-[#bdbdbd]'
+              ? 'border-primary/50 bg-primary/12 text-primary'
+              : 'border-border-subtle bg-card text-foreground-secondary'
           }`}
         >
           {statusBanner.text}
         </p>
       ) : (
-        <p className="mt-4 text-xs tracking-wide text-[#6e6e6e] sm:mt-6">
+        <p className="mt-4 text-xs tracking-wide text-foreground-subtle sm:mt-6">
           {chordCycle.enabled ? '點擊和弦區調整轉調設定' : '點擊圓點切換：強音 > / 普通 / 靜音'}
         </p>
       )}

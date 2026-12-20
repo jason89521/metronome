@@ -169,31 +169,33 @@ export function PresetsBar({
   const isChordActive = chordCycle.enabled;
 
   return (
-    <section className="bg-[#303030] px-2 pt-2 pb-0">
+    <section className="bg-secondary px-2 pt-2 pb-0">
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
         {/* 1: Presets */}
         <button
           type="button"
           onClick={onOpenPresets}
           aria-label={presetAriaLabel}
-          className="group relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-[#525252] bg-[#303030] px-4 py-2 transition hover:border-[#6a6a6a] hover:bg-[#353535] active:scale-[0.99] sm:px-6 sm:py-2.5"
+          className="group relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-border bg-secondary px-4 py-2 transition hover:border-border-strong hover:bg-surface-elevated active:scale-[0.99] sm:px-6 sm:py-2.5"
         >
-          <span className="text-[10px] font-medium tracking-[0.18em] text-[#9e9e9e] uppercase">
+          <span className="text-[10px] font-medium tracking-[0.18em] text-muted-foreground uppercase">
             PRESETS
           </span>
 
           <div className="mt-0.5 flex max-w-full items-center justify-center">
             {activePreset ? (
-              <span className="truncate text-xs font-light tracking-wide text-[#e5e5e5] group-hover:text-white sm:text-sm">
+              <span className="truncate text-xs font-light tracking-wide text-foreground group-hover:text-white sm:text-sm">
                 {activePreset.name}
               </span>
             ) : (
-              <span className="text-xs font-light tracking-wider text-[#8a8a8a] sm:text-sm">—</span>
+              <span className="text-xs font-light tracking-wider text-muted-foreground sm:text-sm">
+                —
+              </span>
             )}
           </div>
 
           <ChevronRight
-            className="absolute right-1.5 h-3.5 w-3.5 text-[#787878] transition group-hover:translate-x-0.5 group-hover:text-[#bdbdbd] sm:right-2.5 sm:h-4 sm:w-4"
+            className="absolute right-1.5 h-3.5 w-3.5 text-foreground-subtle transition group-hover:translate-x-0.5 group-hover:text-foreground-secondary sm:right-2.5 sm:h-4 sm:w-4"
             aria-hidden="true"
           />
         </button>
@@ -205,13 +207,13 @@ export function PresetsBar({
           aria-label={`練習模式，目前狀態：${trainerSummary.text}，點擊設定`}
           className={`group relative flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-2 transition active:scale-[0.99] sm:px-6 sm:py-2.5 ${
             isTrainerActive
-              ? 'border-[#a6ff1a]/55 bg-[#a6ff1a]/[0.07] hover:border-[#a6ff1a]/80 hover:bg-[#a6ff1a]/[0.11]'
-              : 'border-[#525252] bg-[#303030] hover:border-[#6a6a6a] hover:bg-[#353535]'
+              ? 'border-primary/55 bg-primary/[0.07] hover:border-primary/80 hover:bg-primary/[0.11]'
+              : 'border-border bg-secondary hover:border-border-strong hover:bg-surface-elevated'
           }`}
         >
           <span
             className={`text-[10px] font-medium tracking-[0.16em] ${
-              isTrainerActive ? 'text-[#a6ff1a]' : 'text-[#9e9e9e]'
+              isTrainerActive ? 'text-primary' : 'text-muted-foreground'
             }`}
           >
             練習模式
@@ -221,8 +223,8 @@ export function PresetsBar({
             <span
               className={`truncate text-xs tabular-nums tracking-wide sm:text-sm ${
                 trainerSummary.highlight
-                  ? 'font-normal text-[#e5e5e5] group-hover:text-white'
-                  : 'font-light text-[#8a8a8a]'
+                  ? 'font-normal text-foreground group-hover:text-white'
+                  : 'font-light text-muted-foreground'
               }`}
             >
               {trainerSummary.text}
@@ -232,8 +234,8 @@ export function PresetsBar({
           <ChevronRight
             className={`absolute right-1.5 h-3.5 w-3.5 transition group-hover:translate-x-0.5 sm:right-2.5 sm:h-4 sm:w-4 ${
               isTrainerActive
-                ? 'text-[#a6ff1a]/75 group-hover:text-[#a6ff1a]'
-                : 'text-[#787878] group-hover:text-[#bdbdbd]'
+                ? 'text-primary/75 group-hover:text-primary'
+                : 'text-foreground-subtle group-hover:text-foreground-secondary'
             }`}
             aria-hidden="true"
           />
@@ -246,13 +248,13 @@ export function PresetsBar({
           aria-label={`計時結束，目前狀態：${timerSummary.text}，點擊設定`}
           className={`group relative flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-2 transition active:scale-[0.99] sm:px-6 sm:py-2.5 ${
             isTimerActive
-              ? 'border-[#a6ff1a]/55 bg-[#a6ff1a]/[0.07] hover:border-[#a6ff1a]/80 hover:bg-[#a6ff1a]/[0.11]'
-              : 'border-[#525252] bg-[#303030] hover:border-[#6a6a6a] hover:bg-[#353535]'
+              ? 'border-primary/55 bg-primary/[0.07] hover:border-primary/80 hover:bg-primary/[0.11]'
+              : 'border-border bg-secondary hover:border-border-strong hover:bg-surface-elevated'
           }`}
         >
           <span
             className={`text-[10px] font-medium tracking-[0.16em] ${
-              isTimerActive ? 'text-[#a6ff1a]' : 'text-[#9e9e9e]'
+              isTimerActive ? 'text-primary' : 'text-muted-foreground'
             }`}
           >
             計時
@@ -262,8 +264,8 @@ export function PresetsBar({
             <span
               className={`truncate text-xs tabular-nums tracking-wide sm:text-sm ${
                 timerSummary.highlight
-                  ? 'font-normal text-[#e5e5e5] group-hover:text-white'
-                  : 'font-light text-[#8a8a8a]'
+                  ? 'font-normal text-foreground group-hover:text-white'
+                  : 'font-light text-muted-foreground'
               }`}
             >
               {timerSummary.text}
@@ -273,8 +275,8 @@ export function PresetsBar({
           <ChevronRight
             className={`absolute right-1.5 h-3.5 w-3.5 transition group-hover:translate-x-0.5 sm:right-2.5 sm:h-4 sm:w-4 ${
               isTimerActive
-                ? 'text-[#a6ff1a]/75 group-hover:text-[#a6ff1a]'
-                : 'text-[#787878] group-hover:text-[#bdbdbd]'
+                ? 'text-primary/75 group-hover:text-primary'
+                : 'text-foreground-subtle group-hover:text-foreground-secondary'
             }`}
             aria-hidden="true"
           />
@@ -287,13 +289,13 @@ export function PresetsBar({
           aria-label={`轉調，目前狀態：${chordSummary.text}，點擊設定`}
           className={`group relative flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-2 transition active:scale-[0.99] sm:px-6 sm:py-2.5 ${
             isChordActive
-              ? 'border-[#a6ff1a]/55 bg-[#a6ff1a]/[0.07] hover:border-[#a6ff1a]/80 hover:bg-[#a6ff1a]/[0.11]'
-              : 'border-[#525252] bg-[#303030] hover:border-[#6a6a6a] hover:bg-[#353535]'
+              ? 'border-primary/55 bg-primary/[0.07] hover:border-primary/80 hover:bg-primary/[0.11]'
+              : 'border-border bg-secondary hover:border-border-strong hover:bg-surface-elevated'
           }`}
         >
           <span
             className={`text-[10px] font-medium tracking-[0.16em] ${
-              isChordActive ? 'text-[#a6ff1a]' : 'text-[#9e9e9e]'
+              isChordActive ? 'text-primary' : 'text-muted-foreground'
             }`}
           >
             轉調
@@ -303,8 +305,8 @@ export function PresetsBar({
             <span
               className={`truncate text-xs tabular-nums tracking-wide sm:text-sm ${
                 chordSummary.highlight
-                  ? 'font-normal text-[#e5e5e5] group-hover:text-white'
-                  : 'font-light text-[#8a8a8a]'
+                  ? 'font-normal text-foreground group-hover:text-white'
+                  : 'font-light text-muted-foreground'
               }`}
             >
               {chordSummary.text}
@@ -314,8 +316,8 @@ export function PresetsBar({
           <ChevronRight
             className={`absolute right-1.5 h-3.5 w-3.5 transition group-hover:translate-x-0.5 sm:right-2.5 sm:h-4 sm:w-4 ${
               isChordActive
-                ? 'text-[#a6ff1a]/75 group-hover:text-[#a6ff1a]'
-                : 'text-[#787878] group-hover:text-[#bdbdbd]'
+                ? 'text-primary/75 group-hover:text-primary'
+                : 'text-foreground-subtle group-hover:text-foreground-secondary'
             }`}
             aria-hidden="true"
           />
