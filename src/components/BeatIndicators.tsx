@@ -9,6 +9,7 @@ interface BeatIndicatorsProps {
   trainerStatus: TrainerStatus;
   timerStatus: TimerStatus;
   timerCompleted: boolean;
+  trainerCompleted: boolean;
   chordCycle: ChordCycleSettings;
   chordCycleStatus: ChordCycleStatus | null;
   onCycleAccent: (index: number) => void;
@@ -65,6 +66,13 @@ function getTrainerBanner(
             }`,
         accent: false,
       };
+    case 'tempo-final':
+      return {
+        text: compact
+          ? `達標 剩 ${formatCountdownCompact(status.remainingSeconds)}`
+          : `目標速度 · 剩 ${formatCountdownText(status.remainingSeconds)} → 停止`,
+        accent: false,
+      };
     case 'tempo-rest':
       return {
         text: compact
@@ -112,6 +120,7 @@ export function BeatIndicators({
   trainerStatus,
   timerStatus,
   timerCompleted,
+  trainerCompleted,
   chordCycle,
   chordCycleStatus,
   onCycleAccent,
@@ -155,6 +164,8 @@ export function BeatIndicators({
     }
   } else if (timerCompleted) {
     statusBanner = { text: '計時結束', accent: true };
+  } else if (trainerCompleted) {
+    statusBanner = { text: '練習完成', accent: true };
   }
 
   const previewChords = chordCycle.enabled ? getPreviewChords(chordCycle) : null;

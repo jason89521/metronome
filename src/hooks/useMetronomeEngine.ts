@@ -18,6 +18,7 @@ export function useMetronomeEngine(
   const [timerStatus, setTimerStatus] = useState<TimerStatus>({ mode: 'off' });
   const [chordCycleStatus, setChordCycleStatus] = useState<ChordCycleStatus | null>(null);
   const [timerCompleted, setTimerCompleted] = useState(false);
+  const [trainerCompleted, setTrainerCompleted] = useState(false);
 
   const engineRef = useRef<MetronomeEngine | null>(null);
   const initialSettingsRef = useRef(settings);
@@ -36,6 +37,11 @@ export function useMetronomeEngine(
       },
       onTrainerStatus: (status) => {
         setTrainerStatus(status);
+      },
+      onTrainerComplete: () => {
+        setIsPlaying(false);
+        setActiveBeat(null);
+        setTrainerCompleted(true);
       },
       onTimerStatus: (status) => {
         setTimerStatus(status);
@@ -70,6 +76,7 @@ export function useMetronomeEngine(
         return false;
       }
       setTimerCompleted(false);
+      setTrainerCompleted(false);
       engine.start();
       return true;
     });
@@ -89,6 +96,10 @@ export function useMetronomeEngine(
     setTimerCompleted(false);
   }, []);
 
+  const clearTrainerCompleted = useCallback(() => {
+    setTrainerCompleted(false);
+  }, []);
+
   return {
     isPlaying,
     activeBeat,
@@ -96,9 +107,11 @@ export function useMetronomeEngine(
     timerStatus,
     chordCycleStatus,
     timerCompleted,
+    trainerCompleted,
     togglePlay,
     stop,
     previewSound,
     clearTimerCompleted,
+    clearTrainerCompleted,
   };
 }

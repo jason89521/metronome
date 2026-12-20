@@ -45,6 +45,7 @@ export interface TempoTrainerConfig {
   restUnit: TimeUnit;
   bpmStep: number; // 1..50
   targetBpm: number; // MIN_BPM..MAX_BPM
+  stopAtTarget: boolean; // true = run one final practice round at target BPM then stop; false = stay playing indefinitely
 }
 
 export interface MuteTrainerConfig {
@@ -129,6 +130,7 @@ export const DEFAULT_TRAINER_SETTINGS: TrainerSettings = {
     restUnit: 'sec',
     bpmStep: 5,
     targetBpm: MAX_BPM,
+    stopAtTarget: true,
   },
   mute: {
     playBars: 3,
@@ -212,6 +214,11 @@ export function sanitizeTrainerSettings(
       ? Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(rawTempo.targetBpm)))
       : DEFAULT_TRAINER_SETTINGS.tempo.targetBpm;
 
+  const stopAtTarget =
+    typeof rawTempo?.stopAtTarget === 'boolean'
+      ? rawTempo.stopAtTarget
+      : DEFAULT_TRAINER_SETTINGS.tempo.stopAtTarget;
+
   const rawMute = raw?.mute;
   const playBars =
     typeof rawMute?.playBars === 'number' && Number.isFinite(rawMute.playBars)
@@ -232,6 +239,7 @@ export function sanitizeTrainerSettings(
       restUnit,
       bpmStep,
       targetBpm,
+      stopAtTarget,
     },
     mute: {
       playBars,
@@ -249,6 +257,7 @@ export function areTrainerSettingsEqual(a: TrainerSettings, b: TrainerSettings):
     a.tempo.restUnit === b.tempo.restUnit &&
     a.tempo.bpmStep === b.tempo.bpmStep &&
     a.tempo.targetBpm === b.tempo.targetBpm &&
+    a.tempo.stopAtTarget === b.tempo.stopAtTarget &&
     a.mute.playBars === b.mute.playBars &&
     a.mute.muteBars === b.mute.muteBars
   );

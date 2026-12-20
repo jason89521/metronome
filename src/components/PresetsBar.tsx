@@ -47,6 +47,11 @@ function getTrainerSummary(
           text: `加速 · ${formatCountdown(status.remainingSeconds)}`,
           highlight: true,
         };
+      case 'tempo-final':
+        return {
+          text: `達標 · ${formatCountdown(status.remainingSeconds)}`,
+          highlight: true,
+        };
       case 'tempo-rest':
         return {
           text: `休息 · ${formatCountdown(status.remainingSeconds)}`,

@@ -20,6 +20,7 @@ import {
   type BeatUnit,
   type ChordCycleSettings,
   cycleAccent,
+  DEFAULT_SETTINGS,
   extractPresetSettings,
   MAX_BPM,
   type MetronomePreset,
@@ -81,16 +82,25 @@ export default function App() {
     timerStatus,
     chordCycleStatus,
     timerCompleted,
+    trainerCompleted,
     togglePlay,
     stop,
     previewSound,
     clearTimerCompleted,
+    clearTrainerCompleted,
   } = useMetronomeEngine(settings, setBpm);
 
   const isActivePresetModified = useMemo(() => {
     if (!activePreset) return false;
     return !arePresetSettingsEqual(extractPresetSettings(settings), activePreset.settings);
   }, [activePreset, settings]);
+
+  const isAtDefaultSettings = useMemo(() => {
+    return (
+      activePresetId === null &&
+      arePresetSettingsEqual(extractPresetSettings(settings), DEFAULT_SETTINGS)
+    );
+  }, [activePresetId, settings]);
 
   const tapTimesRef = useRef<number[]>([]);
 
@@ -205,9 +215,10 @@ export default function App() {
 
   const handleTrainerChange = useCallback(
     (trainer: TrainerSettings) => {
+      clearTrainerCompleted();
       setSettings((prev) => ({ ...prev, trainer }));
     },
-    [setSettings],
+    [clearTrainerCompleted, setSettings],
   );
 
   const handleTimerChange = useCallback(
@@ -228,10 +239,11 @@ export default function App() {
   const handleSelectPreset = useCallback(
     (preset: MetronomePreset) => {
       clearTimerCompleted();
+      clearTrainerCompleted();
       setSettings((prev) => applyPresetSettings(prev, preset.settings));
       setActivePresetId(preset.id);
     },
-    [clearTimerCompleted, setActivePresetId, setSettings],
+    [clearTimerCompleted, clearTrainerCompleted, setActivePresetId, setSettings],
   );
 
   const handleCreatePreset = useCallback(
@@ -247,6 +259,13 @@ export default function App() {
     },
     [settings, updatePresetSettings],
   );
+
+  const handleResetSettings = useCallback(() => {
+    clearTimerCompleted();
+    clearTrainerCompleted();
+    setSettings((prev) => applyPresetSettings(prev, DEFAULT_SETTINGS));
+    setActivePresetId(null);
+  }, [clearTimerCompleted, clearTrainerCompleted, setActivePresetId, setSettings]);
 
   const handleApplyUpdate = useCallback(() => {
     void applyUpdate(stop);
@@ -278,6 +297,7 @@ export default function App() {
         trainerStatus={trainerStatus}
         timerStatus={timerStatus}
         timerCompleted={timerCompleted}
+        trainerCompleted={trainerCompleted}
         chordCycle={settings.chordCycle}
         chordCycleStatus={chordCycleStatus}
         onCycleAccent={handleCycleAccent}
@@ -321,11 +341,13 @@ export default function App() {
         presets={presets}
         activePresetId={activePresetId}
         isModified={isActivePresetModified}
+        isAtDefault={isAtDefaultSettings}
         onSelectPreset={handleSelectPreset}
         onCreatePreset={handleCreatePreset}
         onOverwritePreset={handleOverwritePreset}
         onRenamePreset={renamePreset}
         onDeletePreset={deletePreset}
+        onResetSettings={handleResetSettings}
         onClose={() => setActiveSheet('none')}
       />
 

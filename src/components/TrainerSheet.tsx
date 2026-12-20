@@ -251,6 +251,45 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
               onChange={(targetBpm) => updateTempo({ targetBpm })}
             />
 
+            <div className="flex flex-col gap-1.5 rounded-xl border border-border-subtle bg-card px-3.5 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-foreground">達標後</span>
+
+                <fieldset
+                  aria-label="達標後行為"
+                  className="flex overflow-hidden rounded-lg border border-border bg-background"
+                >
+                  {[
+                    { value: true, label: '練完停止' },
+                    { value: false, label: '持續播放' },
+                  ].map((option) => {
+                    const active = trainer.tempo.stopAtTarget === option.value;
+                    return (
+                      <button
+                        key={option.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => updateTempo({ stopAtTarget: option.value })}
+                        className={`px-2.5 py-1 text-xs font-medium transition ${
+                          active
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:text-white'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </fieldset>
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                {trainer.tempo.stopAtTarget
+                  ? '到達目標速度後仍會計時一輪練習時間，小節結束後自動停止。'
+                  : '到達目標速度後不再計時，維持該速度持續播放。'}
+              </p>
+            </div>
+
             <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
               {trainer.tempo.restDuration > 0 ? (
                 <>
@@ -268,7 +307,7 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
                   （含 1 小節預備拍）→{' '}
                   <span className="text-primary">+{trainer.tempo.bpmStep} BPM</span>，達{' '}
                   <span className="text-foreground">{trainer.tempo.targetBpm} BPM</span>{' '}
-                  後維持播放。
+                  {trainer.tempo.stopAtTarget ? '後再練一輪即自動停止。' : '後維持播放。'}
                 </>
               ) : (
                 <>
@@ -282,7 +321,7 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
                   （待當下小節結束）→ 不休息直接{' '}
                   <span className="text-primary">+{trainer.tempo.bpmStep} BPM</span>，達{' '}
                   <span className="text-foreground">{trainer.tempo.targetBpm} BPM</span>{' '}
-                  後維持播放。
+                  {trainer.tempo.stopAtTarget ? '後再練一輪即自動停止。' : '後維持播放。'}
                 </>
               )}
             </div>

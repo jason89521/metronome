@@ -1,4 +1,4 @@
-import { Check, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getMovementShortLabel, getTemplateShortLabel } from '../lib/chordCycle';
 import type { BeatAccent, MetronomePreset, SoundProfile, Subdivision } from '../types/metronome';
@@ -9,11 +9,13 @@ interface PresetsSheetProps {
   presets: MetronomePreset[];
   activePresetId: string | null;
   isModified: boolean;
+  isAtDefault: boolean;
   onSelectPreset: (preset: MetronomePreset) => void;
   onCreatePreset: (name: string) => void;
   onOverwritePreset: (id: string) => void;
   onRenamePreset: (id: string, name: string) => void;
   onDeletePreset: (id: string) => void;
+  onResetSettings: () => void;
   onClose: () => void;
 }
 
@@ -57,11 +59,13 @@ export function PresetsSheet({
   presets,
   activePresetId,
   isModified,
+  isAtDefault,
   onSelectPreset,
   onCreatePreset,
   onOverwritePreset,
   onRenamePreset,
   onDeletePreset,
+  onResetSettings,
   onClose,
 }: PresetsSheetProps) {
   const [newName, setNewName] = useState('');
@@ -413,6 +417,22 @@ export function PresetsSheet({
               })}
             </ul>
           )}
+        </div>
+
+        {/* Reset current settings to factory defaults */}
+        <div className="border-t border-border-subtle pt-3">
+          <button
+            type="button"
+            disabled={isAtDefault}
+            onClick={() => {
+              onResetSettings();
+              onClose();
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-secondary px-3.5 py-2.5 text-sm font-medium text-foreground-secondary transition hover:border-border-strong hover:text-foreground active:scale-[0.99] disabled:pointer-events-none disabled:opacity-40"
+          >
+            <RotateCcw className="h-4 w-4" strokeWidth={2} />
+            <span>重設為初始設定</span>
+          </button>
         </div>
       </div>
     </BottomSheet>

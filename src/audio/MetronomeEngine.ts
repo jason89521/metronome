@@ -49,6 +49,7 @@ export interface TimerStatus {
 export type TrainerPhase =
   | 'off'
   | 'tempo-practice'
+  | 'tempo-final'
   | 'tempo-rest'
   | 'tempo-countin'
   | 'tempo-done'
@@ -73,6 +74,7 @@ export interface EngineCallbacks {
   onTick: (event: BeatTickEvent) => void;
   onBpmChange?: (bpm: number) => void;
   onTrainerStatus?: (status: TrainerStatus) => void;
+  onTrainerComplete?: () => void;
   onTimerStatus?: (status: TimerStatus) => void;
   onTimerComplete?: () => void;
   onChordCycleStatus?: (status: ChordCycleStatus | null) => void;
@@ -181,6 +183,7 @@ export class MetronomeEngine {
   private tempoCountInStartTime = 0;
   private tempoPendingNextBpm = 80;
   private pendingBpmChange: number | null = null;
+  private trainerStopAtTime: number | null = null;
 
   // Mute trainer runtime state
   private mutePhase: 'play' | 'silent' = 'play';
@@ -327,15 +330,48 @@ export class MetronomeEngine {
 
     if (next.trainer.mode === 'tempo') {
       if (this.tempoPhase === 'practice') {
-        if (this.config.bpm >= next.trainer.tempo.targetBpm) {
+        if (this.isAtTargetBpm() && !next.trainer.tempo.stopAtTarget) {
           this.tempoPhase = 'done';
+          this.trainerStopAtTime = null;
+          this.uiPhase = {
+            phase: 'tempo-done',
+            targetBpm: next.trainer.tempo.targetBpm,
+          };
+          this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
         } else {
           this.tempoPhaseEndTime = this.tempoPhaseStartTime + this.getPracticeSeconds();
+          if (
+            this.trainerStopAtTime !== null &&
+            (!next.trainer.tempo.stopAtTarget ||
+              !this.isAtTargetBpm() ||
+              this.tempoPhaseEndTime > this.trainerStopAtTime + 0.001)
+          ) {
+            this.trainerStopAtTime = null;
+          }
+          const isFinal = this.isAtTargetBpm() && next.trainer.tempo.stopAtTarget;
+          this.uiPhase = {
+            phase: isFinal ? 'tempo-final' : 'tempo-practice',
+            phaseEndTime: this.tempoPhaseEndTime,
+            nextBpm: isFinal ? undefined : this.computeNextBpm(),
+            targetBpm: next.trainer.tempo.targetBpm,
+          };
+          this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
         }
-      } else if (this.tempoPhase === 'done' && this.config.bpm < next.trainer.tempo.targetBpm) {
+      } else if (
+        this.tempoPhase === 'done' &&
+        (!this.isAtTargetBpm() || next.trainer.tempo.stopAtTarget)
+      ) {
         this.tempoPhase = 'practice';
         this.tempoPhaseStartTime = now;
         this.tempoPhaseEndTime = now + this.getPracticeSeconds();
+        const isFinal = this.isAtTargetBpm() && next.trainer.tempo.stopAtTarget;
+        this.uiPhase = {
+          phase: isFinal ? 'tempo-final' : 'tempo-practice',
+          phaseEndTime: this.tempoPhaseEndTime,
+          nextBpm: isFinal ? undefined : this.computeNextBpm(),
+          targetBpm: next.trainer.tempo.targetBpm,
+        };
+        this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
       }
     } else if (next.trainer.mode === 'mute') {
       if (this.mutePhase === 'play' && this.muteBarIndex >= next.trainer.mute.playBars) {
@@ -358,6 +394,11 @@ export class MetronomeEngine {
     return restDuration * (restUnit === 'min' ? 60 : 1);
   }
 
+  private isAtTargetBpm(): boolean {
+    const cap = Math.min(MAX_BPM, this.config.trainer.tempo.targetBpm);
+    return this.config.bpm >= cap;
+  }
+
   private computeNextBpm(): number {
     const { bpmStep, targetBpm } = this.config.trainer.tempo;
     const cap = Math.min(MAX_BPM, targetBpm);
@@ -365,13 +406,27 @@ export class MetronomeEngine {
     return Math.min(cap, this.config.bpm + bpmStep);
   }
 
+  private getPendingAutoStop(): { time: number; reason: 'timer' | 'trainer' } | null {
+    if (this.timerStopAtTime === null && this.trainerStopAtTime === null) return null;
+    if (this.timerStopAtTime !== null && this.trainerStopAtTime !== null) {
+      return this.timerStopAtTime <= this.trainerStopAtTime
+        ? { time: this.timerStopAtTime, reason: 'timer' }
+        : { time: this.trainerStopAtTime, reason: 'trainer' };
+    }
+    if (this.timerStopAtTime !== null) {
+      return { time: this.timerStopAtTime, reason: 'timer' };
+    }
+    return { time: this.trainerStopAtTime as number, reason: 'trainer' };
+  }
+
   private initTrainerState(startTime: number): void {
     this.pendingBpmChange = null;
+    this.trainerStopAtTime = null;
     this.mutePhase = 'play';
     this.muteBarIndex = 0;
 
     if (this.config.trainer.mode === 'tempo') {
-      if (this.config.bpm >= this.config.trainer.tempo.targetBpm) {
+      if (this.isAtTargetBpm() && !this.config.trainer.tempo.stopAtTarget) {
         this.tempoPhase = 'done';
         this.uiPhase = {
           phase: 'tempo-done',
@@ -381,10 +436,11 @@ export class MetronomeEngine {
         this.tempoPhase = 'practice';
         this.tempoPhaseStartTime = startTime;
         this.tempoPhaseEndTime = startTime + this.getPracticeSeconds();
+        const isFinal = this.isAtTargetBpm() && this.config.trainer.tempo.stopAtTarget;
         this.uiPhase = {
-          phase: 'tempo-practice',
+          phase: isFinal ? 'tempo-final' : 'tempo-practice',
           phaseEndTime: this.tempoPhaseEndTime,
-          nextBpm: this.computeNextBpm(),
+          nextBpm: isFinal ? undefined : this.computeNextBpm(),
           targetBpm: this.config.trainer.tempo.targetBpm,
         };
       }
@@ -512,6 +568,7 @@ export class MetronomeEngine {
     this.visualQueue = [];
     this.pendingBpmChange = null;
     this.timerStopAtTime = null;
+    this.trainerStopAtTime = null;
     this.uiPhase = { phase: 'off' };
     this.lastEmittedStatus = null;
     this.uiTimer = { mode: 'off' };
@@ -526,6 +583,12 @@ export class MetronomeEngine {
     if (!this.isPlaying) return;
     this.stop();
     this.callbacks.onTimerComplete?.();
+  }
+
+  private completeTrainer(): void {
+    if (!this.isPlaying) return;
+    this.stop();
+    this.callbacks.onTrainerComplete?.();
   }
 
   public previewSound(profile: SoundProfile): void {
@@ -553,15 +616,20 @@ export class MetronomeEngine {
   private scheduler(): void {
     if (!this.ctx || !this.isPlaying) return;
 
-    if (this.timerStopAtTime !== null) {
-      if (this.ctx.currentTime >= this.timerStopAtTime) {
-        this.completeTimer();
+    const pendingStop = this.getPendingAutoStop();
+    if (pendingStop !== null) {
+      if (this.ctx.currentTime >= pendingStop.time) {
+        if (pendingStop.reason === 'timer') {
+          this.completeTimer();
+        } else {
+          this.completeTrainer();
+        }
       }
       return;
     }
 
     while (this.nextNoteTime < this.ctx.currentTime + SCHEDULE_AHEAD_SEC) {
-      if (this.timerStopAtTime !== null) break;
+      if (this.getPendingAutoStop() !== null) break;
 
       if (this.config.trainer.mode === 'tempo' && this.tempoPhase === 'rest') {
         // Silent rest window finished; begin 1-bar count-in at the new BPM
@@ -647,8 +715,8 @@ export class MetronomeEngine {
 
     if (mode === 'tempo') {
       if (this.tempoPhase === 'countin') {
-        // Finished the 1-bar count-in; start next practice round (or done if target reached)
-        if (this.config.bpm >= this.config.trainer.tempo.targetBpm) {
+        // Finished the 1-bar count-in; start next practice round (or done if target reached and keep playing)
+        if (this.isAtTargetBpm() && !this.config.trainer.tempo.stopAtTarget) {
           this.tempoPhase = 'done';
         } else {
           this.tempoPhase = 'practice';
@@ -661,7 +729,11 @@ export class MetronomeEngine {
       if (this.tempoPhase === 'practice' && this.nextNoteTime >= this.tempoPhaseEndTime - 0.001) {
         const nextBpm = this.computeNextBpm();
         if (nextBpm <= this.config.bpm) {
-          this.tempoPhase = 'done';
+          if (this.config.trainer.tempo.stopAtTarget) {
+            this.trainerStopAtTime = this.nextNoteTime;
+          } else {
+            this.tempoPhase = 'done';
+          }
           return;
         }
 
@@ -670,7 +742,7 @@ export class MetronomeEngine {
           // Seamless step-up without rest or count-in
           this.config.bpm = nextBpm;
           this.pendingBpmChange = nextBpm;
-          if (nextBpm >= this.config.trainer.tempo.targetBpm) {
+          if (this.isAtTargetBpm() && !this.config.trainer.tempo.stopAtTarget) {
             this.tempoPhase = 'done';
           } else {
             this.tempoPhase = 'practice';
@@ -761,7 +833,9 @@ export class MetronomeEngine {
       visualEvent.targetBpm = this.config.trainer.tempo.targetBpm;
       if (this.tempoPhase === 'practice') {
         visualEvent.phaseEndTime = this.tempoPhaseEndTime;
-        visualEvent.nextBpm = this.computeNextBpm();
+        if (!(this.isAtTargetBpm() && this.config.trainer.tempo.stopAtTarget)) {
+          visualEvent.nextBpm = this.computeNextBpm();
+        }
       } else if (this.tempoPhase === 'countin') {
         visualEvent.nextBpm = this.config.bpm;
       }
@@ -796,7 +870,11 @@ export class MetronomeEngine {
   private getCurrentTrainerPhase(): TrainerPhase {
     const mode = this.config.trainer.mode;
     if (mode === 'tempo') {
-      if (this.tempoPhase === 'practice') return 'tempo-practice';
+      if (this.tempoPhase === 'practice') {
+        return this.isAtTargetBpm() && this.config.trainer.tempo.stopAtTarget
+          ? 'tempo-final'
+          : 'tempo-practice';
+      }
       if (this.tempoPhase === 'rest') return 'tempo-rest';
       if (this.tempoPhase === 'countin') return 'tempo-countin';
       return 'tempo-done';
@@ -817,7 +895,9 @@ export class MetronomeEngine {
     };
 
     if (
-      (this.uiPhase.phase === 'tempo-practice' || this.uiPhase.phase === 'tempo-rest') &&
+      (this.uiPhase.phase === 'tempo-practice' ||
+        this.uiPhase.phase === 'tempo-final' ||
+        this.uiPhase.phase === 'tempo-rest') &&
       this.uiPhase.phaseEndTime !== undefined
     ) {
       status.remainingSeconds = Math.max(0, Math.ceil(this.uiPhase.phaseEndTime - now));
@@ -860,8 +940,13 @@ export class MetronomeEngine {
     if (!this.isPlaying || !this.ctx) return;
     const now = this.ctx.currentTime;
 
-    if (this.timerStopAtTime !== null && now >= this.timerStopAtTime) {
-      this.completeTimer();
+    const pendingStop = this.getPendingAutoStop();
+    if (pendingStop !== null && now >= pendingStop.time) {
+      if (pendingStop.reason === 'timer') {
+        this.completeTimer();
+      } else {
+        this.completeTrainer();
+      }
       return;
     }
 
