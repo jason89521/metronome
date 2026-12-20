@@ -1,5 +1,5 @@
-import { useId, useRef, useState } from 'react';
 import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface TopBarProps {
@@ -118,13 +118,25 @@ export function TopBar({
               className="relative flex h-9 w-36 sm:w-40 shrink-0 cursor-pointer items-center touch-none"
             >
               {/* Background wedge */}
-              <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="h-4 w-full">
+              <svg
+                viewBox="0 0 100 20"
+                preserveAspectRatio="none"
+                className="h-4 w-full"
+                aria-hidden="true"
+              >
                 <defs>
                   <clipPath id={clipPathId}>
                     <polygon points="0,12 100,2 100,18 0,14" />
                   </clipPath>
                 </defs>
-                <rect x="0" y="0" width="100" height="20" fill="#4a4a4a" clipPath={`url(#${clipPathId})`} />
+                <rect
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="20"
+                  fill="#4a4a4a"
+                  clipPath={`url(#${clipPathId})`}
+                />
                 <rect
                   x="0"
                   y="0"
@@ -144,9 +156,7 @@ export function TopBar({
       </div>
 
       {/* Center: Title */}
-      <h1 className="text-center text-lg font-light tracking-[0.14em] text-[#d6d6d6]">
-        Metronome
-      </h1>
+      <h1 className="text-center text-lg font-light tracking-[0.14em] text-[#d6d6d6]">Metronome</h1>
 
       {/* Right: Settings button */}
       <div className="flex justify-end">

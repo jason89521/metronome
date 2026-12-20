@@ -95,7 +95,8 @@ export function ChordCycleSheet({
           <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-6 text-center">
             <p className="text-sm text-[#cfcfcf]">目前未啟用轉調提示</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#8a8a8a]">
-              開啟後上方節拍圓點會切換為大字體和弦顯示與下一個和弦預告，適合練習 12 調 Lick 與 ii–V 轉調循環。
+              開啟後上方節拍圓點會切換為大字體和弦顯示與下一個和弦預告，適合練習 12 調 Lick 與 ii–V
+              轉調循環。
             </p>
           </div>
         ) : (

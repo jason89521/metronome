@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 interface UpdateBannerProps {
   open: boolean;
@@ -66,7 +66,7 @@ export function UpdateBanner({
     typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
 
   return (
-    <div role="region" aria-label="應用程式通知">
+    <section aria-label="應用程式通知">
       {/* Live-region fallback for browsers without document.ariaNotify */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
@@ -115,6 +115,6 @@ export function UpdateBanner({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

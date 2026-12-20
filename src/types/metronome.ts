@@ -17,13 +17,7 @@ export type ChordCycleTemplate = 'ii-V' | 'single';
 export type ChordQuality = '' | 'm7' | '7' | 'maj7' | 'm7b5';
 
 export type KeyMovement =
-  | 'half-step'
-  | 'whole-step'
-  | 'minor-3rd'
-  | 'major-3rd'
-  | 'fourths'
-  | 'fifths'
-  | 'random';
+  'half-step' | 'whole-step' | 'minor-3rd' | 'major-3rd' | 'fourths' | 'fifths' | 'random';
 
 export type KeyDirection = 'up' | 'down' | 'ping-pong';
 
@@ -309,10 +303,7 @@ export function sanitizeTimerSettings(
 
 export function areTimerSettingsEqual(a: TimerSettings, b: TimerSettings): boolean {
   return (
-    a.mode === b.mode &&
-    a.bars === b.bars &&
-    a.minutes === b.minutes &&
-    a.seconds === b.seconds
+    a.mode === b.mode && a.bars === b.bars && a.minutes === b.minutes && a.seconds === b.seconds
   );
 }
 
@@ -421,7 +412,9 @@ export function arePresetSettingsEqual(a: PresetSettings, b: PresetSettings): bo
   return true;
 }
 
-export function sanitizePresetSettings(raw: Partial<PresetSettings> | null | undefined): PresetSettings {
+export function sanitizePresetSettings(
+  raw: Partial<PresetSettings> | null | undefined,
+): PresetSettings {
   const bpm =
     typeof raw?.bpm === 'number' && Number.isFinite(raw.bpm)
       ? Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(raw.bpm)))

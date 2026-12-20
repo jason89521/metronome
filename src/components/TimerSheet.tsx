@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { TimerMode, TimerSettings } from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
 
@@ -223,8 +223,7 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
 
             <div className="grid grid-cols-5 gap-1.5">
               {TIME_PRESETS.map((preset) => {
-                const active =
-                  timer.minutes === preset.minutes && timer.seconds === preset.seconds;
+                const active = timer.minutes === preset.minutes && timer.seconds === preset.seconds;
                 return (
                   <button
                     key={preset.label}

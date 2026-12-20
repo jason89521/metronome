@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
   MAX_BPM,
   MIN_BPM,
@@ -110,8 +110,7 @@ function NumberStepper({
           </button>
 
           {unitToggle ? (
-            <div
-              role="group"
+            <fieldset
               aria-label={`${label}單位`}
               className="ml-1 flex overflow-hidden rounded-lg border border-[#4c4c4c] bg-[#1b1b1b]"
             >
@@ -123,16 +122,14 @@ function NumberStepper({
                     type="button"
                     onClick={() => unitToggle.onChange(u)}
                     className={`px-2.5 py-1 text-xs font-medium transition ${
-                      active
-                        ? 'bg-[#a6ff1a] text-[#1b1b1b]'
-                        : 'text-[#a8a8a8] hover:text-white'
+                      active ? 'bg-[#a6ff1a] text-[#1b1b1b]' : 'text-[#a8a8a8] hover:text-white'
                     }`}
                   >
                     {u === 'sec' ? '秒' : '分'}
                   </button>
                 );
               })}
-            </div>
+            </fieldset>
           ) : unitSuffix ? (
             <span className="ml-1 min-w-[2.25rem] text-xs text-[#9e9e9e]">{unitSuffix}</span>
           ) : null}
@@ -148,12 +145,7 @@ function formatDurationLabel(duration: number, unit: TimeUnit): string {
   return `${duration} ${unit === 'min' ? '分鐘' : '秒'}`;
 }
 
-export function TrainerSheet({
-  open,
-  trainer,
-  onChangeTrainer,
-  onClose,
-}: TrainerSheetProps) {
+export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: TrainerSheetProps) {
   const setMode = (mode: TrainerMode) => {
     onChangeTrainer({ ...trainer, mode });
   };
@@ -262,7 +254,10 @@ export function TrainerSheet({
                 <>
                   每練{' '}
                   <span className="text-[#e5e5e5]">
-                    {formatDurationLabel(trainer.tempo.practiceDuration, trainer.tempo.practiceUnit)}
+                    {formatDurationLabel(
+                      trainer.tempo.practiceDuration,
+                      trainer.tempo.practiceUnit,
+                    )}
                   </span>
                   （待當下小節結束）→ 休息{' '}
                   <span className="text-[#e5e5e5]">
@@ -276,7 +271,10 @@ export function TrainerSheet({
                 <>
                   每練{' '}
                   <span className="text-[#e5e5e5]">
-                    {formatDurationLabel(trainer.tempo.practiceDuration, trainer.tempo.practiceUnit)}
+                    {formatDurationLabel(
+                      trainer.tempo.practiceDuration,
+                      trainer.tempo.practiceUnit,
+                    )}
                   </span>
                   （待當下小節結束）→ 不休息直接{' '}
                   <span className="text-[#a6ff1a]">+{trainer.tempo.bpmStep} BPM</span>，達{' '}

@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
 import { Check, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { UpdateCheckStatus } from '../hooks/usePwaUpdate';
 import {
+  type BeatUnit,
   MAX_BPM,
   MIN_BPM,
   SOUND_OPTIONS,
-  SUBDIVISION_OPTIONS,
-  type BeatUnit,
   type SoundProfile,
+  SUBDIVISION_OPTIONS,
   type Subdivision,
 } from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
@@ -28,7 +28,9 @@ export function BpmSheet({ open, bpm, onChangeBpm, onClose }: BpmSheetProps) {
   const [inputVal, setInputVal] = useState(String(bpm));
 
   useEffect(() => {
-    setInputVal(String(bpm));
+    if (open) {
+      setInputVal(String(bpm));
+    }
   }, [bpm, open]);
 
   const commitInput = () => {
@@ -345,14 +347,10 @@ export function SettingsSheet({
           <p className="mb-2.5 text-xs text-[#9e9e9e]">版本與更新</p>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-[#454545] bg-[#303030] px-4 py-3">
             <div className="min-w-0">
-              <div className="text-sm font-medium tabular-nums text-[#e8e8e8]">
-                v{appVersion}
-              </div>
+              <div className="text-sm font-medium tabular-nums text-[#e8e8e8]">v{appVersion}</div>
               <div
                 aria-live="polite"
-                className={`mt-0.5 text-xs ${
-                  needRefresh ? 'text-[#a6ff1a]' : 'text-[#9e9e9e]'
-                }`}
+                className={`mt-0.5 text-xs ${needRefresh ? 'text-[#a6ff1a]' : 'text-[#9e9e9e]'}`}
               >
                 {statusLabel}
               </div>

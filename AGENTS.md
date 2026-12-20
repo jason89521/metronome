@@ -1,7 +1,7 @@
 # Metronome AGENTS.md
 
 - 規格、不變量與 Non-goals 維護於 `docs/FEATURES.md`；修改功能前先查閱，完成後同步更新。
-- 建置驗證：`pnpm build`
+- 建置與靜態檢查：`pnpm check && pnpm build`
 
 ## 專案專屬約定
 

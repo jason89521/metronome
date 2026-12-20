@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   arePresetSettingsEqual,
-  sanitizePresetSettings,
   type MetronomePreset,
   type PresetSettings,
+  sanitizePresetSettings,
 } from '../types/metronome';
 
 const STORAGE_KEY = 'metronome:presets:v1';
@@ -84,23 +84,26 @@ export function usePersistentPresets(initialSettings?: PresetSettings) {
     });
   }, []);
 
-  const createPreset = useCallback((rawName: string, settings: PresetSettings): MetronomePreset | null => {
-    const name = rawName.trim();
-    if (!name) return null;
+  const createPreset = useCallback(
+    (rawName: string, settings: PresetSettings): MetronomePreset | null => {
+      const name = rawName.trim();
+      if (!name) return null;
 
-    const newPreset: MetronomePreset = {
-      id: generateId(),
-      name,
-      settings: sanitizePresetSettings(settings),
-    };
+      const newPreset: MetronomePreset = {
+        id: generateId(),
+        name,
+        settings: sanitizePresetSettings(settings),
+      };
 
-    setState((prev) => ({
-      presets: [newPreset, ...prev.presets],
-      activePresetId: newPreset.id,
-    }));
+      setState((prev) => ({
+        presets: [newPreset, ...prev.presets],
+        activePresetId: newPreset.id,
+      }));
 
-    return newPreset;
-  }, []);
+      return newPreset;
+    },
+    [],
+  );
 
   const updatePresetSettings = useCallback((id: string, settings: PresetSettings) => {
     const sanitized = sanitizePresetSettings(settings);

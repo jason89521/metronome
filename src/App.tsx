@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  MetronomeEngine,
   type ChordCycleStatus,
+  MetronomeEngine,
   type TimerStatus,
   type TrainerStatus,
 } from './audio/MetronomeEngine';
@@ -11,12 +11,7 @@ import { ChordCycleSheet } from './components/ChordCycleSheet';
 import { ControlPanel } from './components/ControlPanel';
 import { PresetsBar } from './components/PresetsBar';
 import { PresetsSheet } from './components/PresetsSheet';
-import {
-  BpmSheet,
-  SettingsSheet,
-  SubdivisionSheet,
-  TimeSignatureSheet,
-} from './components/Sheets';
+import { BpmSheet, SettingsSheet, SubdivisionSheet, TimeSignatureSheet } from './components/Sheets';
 import { TimerSheet } from './components/TimerSheet';
 import { TopBar } from './components/TopBar';
 import { TrainerSheet } from './components/TrainerSheet';
@@ -27,17 +22,17 @@ import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
   arePresetSettingsEqual,
+  type BeatUnit,
+  type ChordCycleSettings,
   cloneChordCycleSettings,
   cloneTimerSettings,
   cloneTrainerSettings,
   cycleAccent,
   extractPresetSettings,
   MAX_BPM,
+  type MetronomePreset,
   MIN_BPM,
   normalizeAccents,
-  type BeatUnit,
-  type ChordCycleSettings,
-  type MetronomePreset,
   type SoundProfile,
   type Subdivision,
   type TimerSettings,
@@ -91,6 +86,7 @@ export default function App() {
   }, [activePreset, settings]);
 
   const engineRef = useRef<MetronomeEngine | null>(null);
+  const initialSettingsRef = useRef(settings);
   const tapTimesRef = useRef<number[]>([]);
 
   // Keep screen awake whenever metronome is playing
@@ -98,7 +94,7 @@ export default function App() {
 
   // Initialize Web Audio engine once
   useEffect(() => {
-    const engine = new MetronomeEngine(settings, {
+    const engine = new MetronomeEngine(initialSettingsRef.current, {
       onTick: (tick) => {
         setActiveBeat(tick.beatIndex);
       },
@@ -126,8 +122,7 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [setSettings]);
 
   // Push setting updates live to the engine without interrupting playback
   useEffect(() => {

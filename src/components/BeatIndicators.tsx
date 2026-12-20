@@ -76,9 +76,7 @@ function getTrainerBanner(
       };
     case 'tempo-countin':
       return {
-        text: compact
-          ? `預備拍 ${status.nextBpm ?? ''}`
-          : `預備拍 · ${status.nextBpm ?? ''} BPM`,
+        text: compact ? `預備拍 ${status.nextBpm ?? ''}` : `預備拍 · ${status.nextBpm ?? ''} BPM`,
         accent: true,
       };
     case 'tempo-done':
@@ -135,9 +133,7 @@ export function BeatIndicators({
     count <= 4 ? 'grid-cols-4' : count <= 6 ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4';
 
   const gridStyle =
-    count < 4
-      ? { gridTemplateColumns: `repeat(${count}, minmax(0, auto))` }
-      : undefined;
+    count < 4 ? { gridTemplateColumns: `repeat(${count}, minmax(0, auto))` } : undefined;
 
   const hasTrainer = isPlaying && trainerStatus.phase !== 'off';
   const hasTimer = isPlaying && timerStatus.mode !== 'off';
@@ -230,6 +226,7 @@ export function BeatIndicators({
 
                 return (
                   <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: ii-V slot position is fixed (0 or 1)
                     key={`${chord}-${idx}`}
                     className={`text-5xl leading-none font-semibold tracking-tight transition-colors duration-100 sm:text-6xl ${
                       idx === 0 ? 'col-start-1 text-right' : 'col-start-3 text-left'
@@ -313,6 +310,7 @@ export function BeatIndicators({
 
             return (
               <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: beat position is the stable identity
                 key={index}
                 type="button"
                 onClick={() => onCycleAccent(index)}
@@ -357,9 +355,7 @@ export function BeatIndicators({
         </p>
       ) : (
         <p className="mt-4 text-xs tracking-wide text-[#6e6e6e] sm:mt-6">
-          {chordCycle.enabled
-            ? '點擊和弦區調整轉調設定'
-            : '點擊圓點切換：強音 > / 普通 / 靜音'}
+          {chordCycle.enabled ? '點擊和弦區調整轉調設定' : '點擊圓點切換：強音 > / 普通 / 靜音'}
         </p>
       )}
     </section>

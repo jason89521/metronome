@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import { Minus, Pause, Play, Plus } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_BPM, MIN_BPM } from '../types/metronome';
 
 function getTempoMarking(bpm: number): string {
@@ -39,7 +39,7 @@ export function ControlPanel({
   const holdIntervalRef = useRef<number | null>(null);
   const holdStepCountRef = useRef(0);
 
-  const stopHold = () => {
+  const stopHold = useCallback(() => {
     if (holdTimeoutRef.current !== null) {
       window.clearTimeout(holdTimeoutRef.current);
       holdTimeoutRef.current = null;
@@ -49,9 +49,9 @@ export function ControlPanel({
       holdIntervalRef.current = null;
     }
     holdStepCountRef.current = 0;
-  };
+  }, []);
 
-  useEffect(() => stopHold, []);
+  useEffect(() => stopHold, [stopHold]);
 
   const startHold = (delta: number) => {
     stopHold();
@@ -116,6 +116,7 @@ export function ControlPanel({
                   viewBox="0 0 24 32"
                   fill="none"
                   className="h-6 w-4 sm:h-7 sm:w-5"
+                  aria-hidden="true"
                 >
                   <ellipse
                     cx="9.5"

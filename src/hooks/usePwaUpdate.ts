@@ -1,14 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type UpdateCheckStatus =
-  | 'idle'
-  | 'checking'
-  | 'up-to-date'
-  | 'update-available'
-  | 'offline'
-  | 'unsupported'
-  | 'error';
+  'idle' | 'checking' | 'up-to-date' | 'update-available' | 'offline' | 'unsupported' | 'error';
 
 const AUTO_CHECK_COOLDOWN_MS = 60_000;
 

@@ -10,7 +10,14 @@ export function SubdivisionIcon({ subdivision, className = 'w-7 h-7' }: Subdivis
     // Quarter note
     return (
       <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
-        <ellipse cx="13.5" cy="23.5" rx="4.2" ry="3" transform="rotate(-18 13.5 23.5)" fill="currentColor" />
+        <ellipse
+          cx="13.5"
+          cy="23.5"
+          rx="4.2"
+          ry="3"
+          transform="rotate(-18 13.5 23.5)"
+          fill="currentColor"
+        />
         <path d="M17.2 22.5V6.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
     );
@@ -20,9 +27,29 @@ export function SubdivisionIcon({ subdivision, className = 'w-7 h-7' }: Subdivis
     // Two eighth notes beamed
     return (
       <svg viewBox="0 0 36 32" fill="none" className={className} aria-hidden="true">
-        <ellipse cx="9.5" cy="24" rx="3.8" ry="2.7" transform="rotate(-18 9.5 24)" fill="currentColor" />
-        <ellipse cx="24.5" cy="24" rx="3.8" ry="2.7" transform="rotate(-18 24.5 24)" fill="currentColor" />
-        <path d="M12.8 23V8.5H27.8V23" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <ellipse
+          cx="9.5"
+          cy="24"
+          rx="3.8"
+          ry="2.7"
+          transform="rotate(-18 9.5 24)"
+          fill="currentColor"
+        />
+        <ellipse
+          cx="24.5"
+          cy="24"
+          rx="3.8"
+          ry="2.7"
+          transform="rotate(-18 24.5 24)"
+          fill="currentColor"
+        />
+        <path
+          d="M12.8 23V8.5H27.8V23"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
         <path d="M12.8 8.5H27.8" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" />
       </svg>
     );
@@ -43,9 +70,30 @@ export function SubdivisionIcon({ subdivision, className = 'w-7 h-7' }: Subdivis
         >
           3
         </text>
-        <ellipse cx="8" cy="25" rx="3.2" ry="2.3" transform="rotate(-18 8 25)" fill="currentColor" />
-        <ellipse cx="20.5" cy="25" rx="3.2" ry="2.3" transform="rotate(-18 20.5 25)" fill="currentColor" />
-        <ellipse cx="33" cy="25" rx="3.2" ry="2.3" transform="rotate(-18 33 25)" fill="currentColor" />
+        <ellipse
+          cx="8"
+          cy="25"
+          rx="3.2"
+          ry="2.3"
+          transform="rotate(-18 8 25)"
+          fill="currentColor"
+        />
+        <ellipse
+          cx="20.5"
+          cy="25"
+          rx="3.2"
+          ry="2.3"
+          transform="rotate(-18 20.5 25)"
+          fill="currentColor"
+        />
+        <ellipse
+          cx="33"
+          cy="25"
+          rx="3.2"
+          ry="2.3"
+          transform="rotate(-18 33 25)"
+          fill="currentColor"
+        />
         <path
           d="M10.8 24V12H35.8V24M23.3 24V12"
           stroke="currentColor"
@@ -61,10 +109,38 @@ export function SubdivisionIcon({ subdivision, className = 'w-7 h-7' }: Subdivis
   // Four sixteenth notes double-beamed
   return (
     <svg viewBox="0 0 48 32" fill="none" className={className} aria-hidden="true">
-      <ellipse cx="6.5" cy="25" rx="2.9" ry="2.1" transform="rotate(-18 6.5 25)" fill="currentColor" />
-      <ellipse cx="17.2" cy="25" rx="2.9" ry="2.1" transform="rotate(-18 17.2 25)" fill="currentColor" />
-      <ellipse cx="27.8" cy="25" rx="2.9" ry="2.1" transform="rotate(-18 27.8 25)" fill="currentColor" />
-      <ellipse cx="38.5" cy="25" rx="2.9" ry="2.1" transform="rotate(-18 38.5 25)" fill="currentColor" />
+      <ellipse
+        cx="6.5"
+        cy="25"
+        rx="2.9"
+        ry="2.1"
+        transform="rotate(-18 6.5 25)"
+        fill="currentColor"
+      />
+      <ellipse
+        cx="17.2"
+        cy="25"
+        rx="2.9"
+        ry="2.1"
+        transform="rotate(-18 17.2 25)"
+        fill="currentColor"
+      />
+      <ellipse
+        cx="27.8"
+        cy="25"
+        rx="2.9"
+        ry="2.1"
+        transform="rotate(-18 27.8 25)"
+        fill="currentColor"
+      />
+      <ellipse
+        cx="38.5"
+        cy="25"
+        rx="2.9"
+        ry="2.1"
+        transform="rotate(-18 38.5 25)"
+        fill="currentColor"
+      />
       <path
         d="M9 24V9.5H41V24M19.7 24V9.5M30.3 24V9.5"
         stroke="currentColor"

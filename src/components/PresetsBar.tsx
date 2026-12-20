@@ -188,9 +188,7 @@ export function PresetsBar({
                 {activePreset.name}
               </span>
             ) : (
-              <span className="text-xs font-light tracking-wider text-[#8a8a8a] sm:text-sm">
-                —
-              </span>
+              <span className="text-xs font-light tracking-wider text-[#8a8a8a] sm:text-sm">—</span>
             )}
           </div>
 

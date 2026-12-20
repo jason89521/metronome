@@ -6,35 +6,22 @@ import type {
   KeyMovement,
 } from '../types/metronome';
 
-export const KEY_NAMES = [
-  'C',
-  'Db',
-  'D',
-  'Eb',
-  'E',
-  'F',
-  'Gb',
-  'G',
-  'Ab',
-  'A',
-  'Bb',
-  'B',
-] as const;
+export const KEY_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 
 // Jazz-standard ii-V chord spellings for each major key (0 = C .. 11 = B)
 const II_V_BY_KEY: readonly [string, string][] = [
-  ['Dm7', 'G7'],     // C
-  ['Ebm7', 'Ab7'],   // Db
-  ['Em7', 'A7'],     // D
-  ['Fm7', 'Bb7'],    // Eb
-  ['F#m7', 'B7'],    // E
-  ['Gm7', 'C7'],     // F
-  ['Abm7', 'Db7'],   // Gb
-  ['Am7', 'D7'],     // G
-  ['Bbm7', 'Eb7'],   // Ab
-  ['Bm7', 'E7'],     // A
-  ['Cm7', 'F7'],     // Bb
-  ['C#m7', 'F#7'],   // B
+  ['Dm7', 'G7'], // C
+  ['Ebm7', 'Ab7'], // Db
+  ['Em7', 'A7'], // D
+  ['Fm7', 'Bb7'], // Eb
+  ['F#m7', 'B7'], // E
+  ['Gm7', 'C7'], // F
+  ['Abm7', 'Db7'], // Gb
+  ['Am7', 'D7'], // G
+  ['Bbm7', 'Eb7'], // Ab
+  ['Bm7', 'E7'], // A
+  ['Cm7', 'F7'], // Bb
+  ['C#m7', 'F#7'], // B
 ];
 
 const MOVEMENT_SEMITONES: Record<Exclude<KeyMovement, 'random'>, number> = {
@@ -46,10 +33,11 @@ const MOVEMENT_SEMITONES: Record<Exclude<KeyMovement, 'random'>, number> = {
   fifths: 7,
 };
 
-export const CHORD_TEMPLATE_OPTIONS: { id: ChordCycleTemplate; label: string; example: string }[] = [
-  { id: 'ii-V', label: '大調 ii–V', example: 'Dm7 → G7' },
-  { id: 'single', label: '單一和弦', example: 'C / Cm7 / C7' },
-];
+export const CHORD_TEMPLATE_OPTIONS: { id: ChordCycleTemplate; label: string; example: string }[] =
+  [
+    { id: 'ii-V', label: '大調 ii–V', example: 'Dm7 → G7' },
+    { id: 'single', label: '單一和弦', example: 'C / Cm7 / C7' },
+  ];
 
 export const CHORD_QUALITY_OPTIONS: { id: ChordQuality; label: string }[] = [
   { id: '', label: '純調名' },
@@ -156,11 +144,7 @@ export function getPreviewChords(settings: ChordCycleSettings): {
   currentChords: string[];
   nextChords: string[];
 } {
-  const startChords = getChordsForKey(
-    settings.startKeyIndex,
-    settings.template,
-    settings.quality,
-  );
+  const startChords = getChordsForKey(settings.startKeyIndex, settings.template, settings.quality);
 
   if (settings.movement === 'random') {
     return {
@@ -186,10 +170,7 @@ export function getMovementShortLabel(movement: KeyMovement): string {
   return KEY_MOVEMENT_OPTIONS.find((m) => m.id === movement)?.shortLabel ?? movement;
 }
 
-export function getTemplateShortLabel(
-  template: ChordCycleTemplate,
-  quality: ChordQuality,
-): string {
+export function getTemplateShortLabel(template: ChordCycleTemplate, quality: ChordQuality): string {
   if (template === 'ii-V') return 'ii–V';
   return quality === '' ? '調名' : quality;
 }
@@ -244,9 +225,7 @@ export class ChordCycleRunner {
   }
 
   private pushKeyToRandomQueue(keyIndex: number): void {
-    this.randomQueue.push(
-      getChordsForKey(keyIndex, this.settings.template, this.settings.quality),
-    );
+    this.randomQueue.push(getChordsForKey(keyIndex, this.settings.template, this.settings.quality));
   }
 
   private ensureRandomBuffer(): void {

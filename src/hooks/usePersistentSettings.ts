@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
+  type BeatAccent,
+  type BeatUnit,
   DEFAULT_SETTINGS,
   MAX_BPM,
+  type MetronomeSettings,
   MIN_BPM,
   normalizeAccents,
+  type SoundProfile,
+  type Subdivision,
   sanitizeChordCycleSettings,
   sanitizeTimerSettings,
   sanitizeTrainerSettings,
-  type BeatAccent,
-  type BeatUnit,
-  type MetronomeSettings,
-  type SoundProfile,
-  type Subdivision,
 } from '../types/metronome';
 
 const STORAGE_KEY = 'metronome:settings:v1';

@@ -1,12 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { getMovementShortLabel, getTemplateShortLabel } from '../lib/chordCycle';
-import type {
-  BeatAccent,
-  MetronomePreset,
-  SoundProfile,
-  Subdivision,
-} from '../types/metronome';
+import type { BeatAccent, MetronomePreset, SoundProfile, Subdivision } from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
 
 interface PresetsSheetProps {
@@ -39,21 +34,17 @@ function MiniAccentDots({ accents }: { accents: BeatAccent[] }) {
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1" aria-hidden="true">
       {accents.map((accent, idx) => {
-        if (accent === 'accent') {
-          return (
-            <span
-              key={idx}
-              className="h-2 w-2 rounded-full bg-[#a6ff1a] shadow-[0_0_4px_rgba(166,255,26,0.5)]"
-            />
-          );
-        }
-        if (accent === 'normal') {
-          return <span key={idx} className="h-2 w-2 rounded-full bg-[#a6ff1a]/45" />;
-        }
+        const dotClass =
+          accent === 'accent'
+            ? 'bg-[#a6ff1a] shadow-[0_0_4px_rgba(166,255,26,0.5)]'
+            : accent === 'normal'
+              ? 'bg-[#a6ff1a]/45'
+              : 'border border-[#666666] bg-transparent';
         return (
           <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: beat position is the stable identity
             key={idx}
-            className="h-2 w-2 rounded-full border border-[#666666] bg-transparent"
+            className={`h-2 w-2 rounded-full ${dotClass}`}
           />
         );
       })}
@@ -158,9 +149,7 @@ export function PresetsSheet({
               <p className="truncate text-xs font-medium text-[#e8e8e8]">
                 目前設定與「{activePreset.name}」不同
               </p>
-              <p className="text-[11px] text-[#a6ff1a]/80">
-                可覆蓋更新此預設，或於下方另存新預設
-              </p>
+              <p className="text-[11px] text-[#a6ff1a]/80">可覆蓋更新此預設，或於下方另存新預設</p>
             </div>
             <button
               type="button"
@@ -199,7 +188,8 @@ export function PresetsSheet({
             <div className="rounded-xl border border-dashed border-[#444444] bg-[#1f1f1f]/70 px-4 py-7 text-center">
               <p className="text-sm text-[#bdbdbd]">尚未儲存任何預設</p>
               <p className="mt-1 text-xs leading-relaxed text-[#828282]">
-                將目前的 BPM、拍號、重音、切分、音色、練習模式與計時設定命名儲存後，即可隨時一鍵切換。
+                將目前的
+                BPM、拍號、重音、切分、音色、練習模式與計時設定命名儲存後，即可隨時一鍵切換。
               </p>
             </div>
           ) : (

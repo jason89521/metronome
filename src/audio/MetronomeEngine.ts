@@ -1,13 +1,13 @@
 import { ChordCycleRunner } from '../lib/chordCycle';
 import {
   areChordCycleSettingsEqual,
+  type BeatAccent,
+  type ChordCycleSettings,
   cloneChordCycleSettings,
   cloneTimerSettings,
   cloneTrainerSettings,
   getTimerTotalSeconds,
   MAX_BPM,
-  type BeatAccent,
-  type ChordCycleSettings,
   type SoundProfile,
   type Subdivision,
   type TimerMode,
@@ -144,10 +144,7 @@ function areStringArraysEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
-function areChordStatusesEqual(
-  a: ChordCycleStatus | null,
-  b: ChordCycleStatus | null,
-): boolean {
+function areChordStatusesEqual(a: ChordCycleStatus | null, b: ChordCycleStatus | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return (
@@ -726,8 +723,7 @@ export class MetronomeEngine {
             this.config.timer.mode === 'bars'
               ? Math.min(this.timerBarsCompleted + 1, this.config.timer.bars)
               : undefined,
-          timerTotalBars:
-            this.config.timer.mode === 'bars' ? this.config.timer.bars : undefined,
+          timerTotalBars: this.config.timer.mode === 'bars' ? this.config.timer.bars : undefined,
           chordStatus: this.buildScheduledChordStatus(true),
         });
       }
@@ -897,10 +893,7 @@ export class MetronomeEngine {
     const bodyOsc = ctx.createOscillator();
     const bodyGain = ctx.createGain();
     bodyOsc.type = 'triangle';
-    bodyOsc.frequency.setValueAtTime(
-      isSubdivision ? 360 : accent === 'accent' ? 620 : 470,
-      time,
-    );
+    bodyOsc.frequency.setValueAtTime(isSubdivision ? 360 : accent === 'accent' ? 620 : 470, time);
     bodyOsc.frequency.exponentialRampToValueAtTime(180, time + 0.022);
 
     bodyGain.gain.setValueAtTime(0.0001, time);
@@ -999,7 +992,10 @@ export class MetronomeEngine {
       if (this.config.timer.mode === 'bars') {
         this.uiTimer = {
           mode: 'bars',
-          currentBar: Math.min(latest.timerCurrentBar ?? this.uiTimer.currentBar ?? 1, this.config.timer.bars),
+          currentBar: Math.min(
+            latest.timerCurrentBar ?? this.uiTimer.currentBar ?? 1,
+            this.config.timer.bars,
+          ),
           totalBars: this.config.timer.bars,
         };
       } else if (this.config.timer.mode === 'time') {
