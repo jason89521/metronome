@@ -91,10 +91,19 @@
 }
 
 @layer base {
+  html {
+    height: 100dvh;
+  }
+
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html {
+      height: 100vh;
+    }
+  }
+
   html,
   body,
   #root {
-    height: 100dvh;
     margin: 0;
     padding: 0;
     background-color: var(--background);
@@ -103,6 +112,11 @@
     overscroll-behavior: none;
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  body,
+  #root {
+    height: 100%;
   }
 
   button {
