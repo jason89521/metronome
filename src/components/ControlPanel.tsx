@@ -91,7 +91,7 @@ export function ControlPanel({
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
+              if (e.key === 'Enter') {
                 e.preventDefault();
                 onAdjustBpm(-1);
               }
@@ -156,7 +156,7 @@ export function ControlPanel({
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
+              if (e.key === 'Enter') {
                 e.preventDefault();
                 onAdjustBpm(1);
               }
