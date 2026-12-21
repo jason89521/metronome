@@ -177,17 +177,29 @@ export function BeatIndicators({
           nextChords: chordCycleStatus.nextChords,
           progressPercent: chordCycleStatus.standby
             ? 0
-            : Math.min(
-                100,
-                Math.round(
-                  ((chordCycleStatus.activeChordIndex +
-                    (chordCycleStatus.beatIndexInChord + 1) /
-                      Math.max(1, chordCycleStatus.totalBeatsInChord)) /
-                    Math.max(1, chordCycleStatus.currentChords.length)) *
-                    100,
+            : chordCycleStatus.countIn
+              ? Math.min(
+                  100,
+                  Math.round(
+                    ((chordCycleStatus.beatIndexInChord + 1) /
+                      Math.max(1, chordCycleStatus.totalBeatsInChord)) *
+                      100,
+                  ),
+                )
+              : Math.min(
+                  100,
+                  Math.round(
+                    ((chordCycleStatus.activeChordIndex +
+                      (chordCycleStatus.beatIndexInChord + 1) /
+                        Math.max(1, chordCycleStatus.totalBeatsInChord)) /
+                      Math.max(1, chordCycleStatus.currentChords.length)) *
+                      100,
+                  ),
                 ),
-              ),
           standby: chordCycleStatus.standby,
+          countIn: chordCycleStatus.countIn,
+          countInBeat: chordCycleStatus.beatIndexInChord + 1,
+          countInTotalBeats: chordCycleStatus.totalBeatsInChord,
         }
       : {
           currentChords: previewChords?.currentChords ?? ['C'],
@@ -195,12 +207,16 @@ export function BeatIndicators({
           nextChords: previewChords?.nextChords ?? ['C'],
           progressPercent: 0,
           standby: false,
+          countIn: false,
+          countInBeat: 1,
+          countInTotalBeats: Math.max(1, accents.length),
         }
     : null;
 
   const currentChordLabel = activeChordDisplay ? activeChordDisplay.currentChords.join(' | ') : '';
   const nextChordLabel = activeChordDisplay ? activeChordDisplay.nextChords.join(' | ') : '';
   const isPairedDisplay = (activeChordDisplay?.currentChords.length ?? 0) > 1;
+  const isChordDimmed = Boolean(activeChordDisplay?.standby || activeChordDisplay?.countIn);
 
   return (
     <section
@@ -211,23 +227,31 @@ export function BeatIndicators({
         <button
           type="button"
           onClick={onOpenChordCycle}
-          aria-label={`目前和弦 ${currentChordLabel}，下一個 ${nextChordLabel}，點擊開啟轉調設定`}
+          aria-label={
+            activeChordDisplay.countIn
+              ? `預備拍第 ${activeChordDisplay.countInBeat} 拍，共 ${activeChordDisplay.countInTotalBeats} 拍，即將進入 ${currentChordLabel}，點擊開啟轉調設定`
+              : `目前和弦 ${currentChordLabel}，下一個 ${nextChordLabel}，點擊開啟轉調設定`
+          }
           className="group flex w-full max-w-md flex-col items-center justify-center rounded-2xl px-3 py-2 transition active:scale-[0.99]"
         >
-          {activeChordDisplay.standby && (
-            <span className="mb-1 text-[11px] font-medium tracking-[0.18em] text-primary/80 uppercase">
-              即將開始
-            </span>
-          )}
+          <div className="mb-1.5 flex h-5 items-center justify-center">
+            {activeChordDisplay.standby ? (
+              <span className="text-[11px] font-medium tracking-[0.18em] text-primary/80 uppercase">
+                即將開始
+              </span>
+            ) : activeChordDisplay.countIn ? (
+              <span className="text-xs font-medium tabular-nums tracking-[0.12em] text-primary">
+                預備拍 · {activeChordDisplay.countInBeat} / {activeChordDisplay.countInTotalBeats}
+              </span>
+            ) : null}
+          </div>
 
           {isPairedDisplay ? (
             <div className="grid w-full grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 sm:gap-x-5">
               {activeChordDisplay.currentChords.map((chord, idx) => {
                 const isChordActive =
-                  isPlaying &&
-                  !activeChordDisplay.standby &&
-                  idx === activeChordDisplay.activeChordIndex;
-                const chordColorClass = activeChordDisplay.standby
+                  isPlaying && !isChordDimmed && idx === activeChordDisplay.activeChordIndex;
+                const chordColorClass = isChordDimmed
                   ? 'text-muted-foreground'
                   : isPlaying
                     ? isChordActive
@@ -257,7 +281,7 @@ export function BeatIndicators({
           ) : (
             <div
               className={`text-6xl leading-none font-semibold tracking-tight transition-colors duration-150 sm:text-7xl ${
-                activeChordDisplay.standby
+                isChordDimmed
                   ? 'text-muted-foreground'
                   : isPlaying
                     ? 'text-foreground'
@@ -274,10 +298,12 @@ export function BeatIndicators({
             className="relative mt-4 h-1 w-48 overflow-hidden rounded-full bg-card sm:mt-5 sm:w-64"
           >
             <div
-              className="h-full rounded-full bg-primary transition-[width] duration-100 ease-out"
+              className={`h-full rounded-full transition-[width] duration-100 ease-out ${
+                activeChordDisplay.countIn ? 'bg-primary/60' : 'bg-primary'
+              }`}
               style={{ width: `${activeChordDisplay.progressPercent}%` }}
             />
-            {isPairedDisplay && (
+            {isPairedDisplay && !activeChordDisplay.countIn && (
               <span className="absolute top-0 bottom-0 left-1/2 w-0.5 -translate-x-1/2 bg-background" />
             )}
           </div>

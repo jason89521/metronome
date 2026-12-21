@@ -270,20 +270,22 @@ export class ChordCycleRunner {
     return this.fixedKeyUnits[(this.keyCursor + 1) % this.fixedKeyUnits.length];
   }
 
-  public advance(): void {
+  /** Advances to the next chord; returns true if this moved to a new key unit. */
+  public advance(): boolean {
     const currentUnit = this.getCurrentChords();
     if (this.chordIndexInUnit + 1 < currentUnit.length) {
       this.chordIndexInUnit += 1;
-      return;
+      return false;
     }
 
     this.chordIndexInUnit = 0;
     if (this.settings.movement === 'random') {
       this.randomQueue.shift();
       this.ensureRandomBuffer();
-      return;
+      return true;
     }
-    if (this.fixedKeyUnits.length === 0) return;
+    if (this.fixedKeyUnits.length === 0) return false;
     this.keyCursor = (this.keyCursor + 1) % this.fixedKeyUnits.length;
+    return true;
   }
 }

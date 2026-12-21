@@ -27,6 +27,7 @@ export interface ChordCycleSettings {
   movement: KeyMovement;
   direction: KeyDirection;
   barsPerChord: number; // 0.5 (half-bar) or integer 1..16
+  countInBar: boolean; // true = 1-bar count-in before first key and every key change
 }
 
 export interface TimerSettings {
@@ -108,6 +109,7 @@ export const DEFAULT_CHORD_CYCLE_SETTINGS: ChordCycleSettings = {
   movement: 'half-step',
   direction: 'ping-pong',
   barsPerChord: 1,
+  countInBar: true,
 };
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
@@ -320,6 +322,7 @@ export function cloneChordCycleSettings(chordCycle: ChordCycleSettings): ChordCy
     movement: chordCycle.movement,
     direction: chordCycle.direction,
     barsPerChord: chordCycle.barsPerChord,
+    countInBar: chordCycle.countInBar,
   };
 }
 
@@ -359,6 +362,9 @@ export function sanitizeChordCycleSettings(
     }
   }
 
+  const countInBar =
+    typeof raw?.countInBar === 'boolean' ? raw.countInBar : DEFAULT_CHORD_CYCLE_SETTINGS.countInBar;
+
   return {
     enabled,
     template,
@@ -367,6 +373,7 @@ export function sanitizeChordCycleSettings(
     movement,
     direction,
     barsPerChord,
+    countInBar,
   };
 }
 
@@ -378,7 +385,8 @@ export function areChordCycleSettingsEqual(a: ChordCycleSettings, b: ChordCycleS
     a.startKeyIndex === b.startKeyIndex &&
     a.movement === b.movement &&
     a.direction === b.direction &&
-    a.barsPerChord === b.barsPerChord
+    a.barsPerChord === b.barsPerChord &&
+    a.countInBar === b.countInBar
   );
 }
 

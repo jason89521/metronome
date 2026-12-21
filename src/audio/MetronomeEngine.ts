@@ -35,6 +35,7 @@ export interface ChordCycleStatus {
   beatIndexInChord: number;
   totalBeatsInChord: number;
   standby: boolean;
+  countIn: boolean;
 }
 
 export interface TimerStatus {
@@ -154,6 +155,7 @@ function areChordStatusesEqual(a: ChordCycleStatus | null, b: ChordCycleStatus |
     a.beatIndexInChord === b.beatIndexInChord &&
     a.totalBeatsInChord === b.totalBeatsInChord &&
     a.standby === b.standby &&
+    a.countIn === b.countIn &&
     areStringArraysEqual(a.currentChords, b.currentChords) &&
     areStringArraysEqual(a.nextChords, b.nextChords)
   );
@@ -196,6 +198,7 @@ export class MetronomeEngine {
   private chordRunner: ChordCycleRunner;
   private chordBeatsElapsed = 0;
   private chordHalfSlot: 0 | 1 = 0;
+  private chordInCountIn = false;
   private lastEmittedChordStatus: ChordCycleStatus | null = null;
 
   // UI phase state for live countdowns without jitter
@@ -247,11 +250,12 @@ export class MetronomeEngine {
 
     const chordCycleChanged = !areChordCycleSettingsEqual(prevChordCycle, this.config.chordCycle);
     if (chordCycleChanged) {
-      this.initChordCycleState();
+      const isStandby =
+        this.isPlaying &&
+        this.config.trainer.mode === 'tempo' &&
+        (this.tempoPhase === 'rest' || this.tempoPhase === 'countin');
+      this.initChordCycleState(isStandby);
       if (this.isPlaying) {
-        const isStandby =
-          this.config.trainer.mode === 'tempo' &&
-          (this.tempoPhase === 'rest' || this.tempoPhase === 'countin');
         const nextStatus = this.buildScheduledChordStatus(isStandby);
         for (const ev of this.visualQueue) {
           ev.chordStatus = nextStatus;
@@ -452,9 +456,11 @@ export class MetronomeEngine {
     }
   }
 
-  private initChordCycleState(): void {
+  private initChordCycleState(skipCountIn = false): void {
     this.chordBeatsElapsed = 0;
     this.chordHalfSlot = 0;
+    this.chordInCountIn =
+      !skipCountIn && this.config.chordCycle.enabled && this.config.chordCycle.countInBar;
     this.chordRunner.reset(this.config.chordCycle);
   }
 
@@ -470,16 +476,25 @@ export class MetronomeEngine {
     return Math.max(1, Math.round(barsPerChord) * beatsPerBar);
   }
 
-  private buildScheduledChordStatus(standby: boolean): ChordCycleStatus | null {
+  private buildScheduledChordStatus(
+    standby: boolean,
+    beatIndex = this.currentBeat,
+  ): ChordCycleStatus | null {
     if (!this.config.chordCycle.enabled) return null;
+    const countIn = !standby && this.chordInCountIn;
+    const totalBeatsInChord = countIn
+      ? Math.max(1, this.config.beatsPerBar)
+      : this.getCurrentChordTotalBeats();
+    const beatIndexInChord = standby ? 0 : countIn ? beatIndex : this.chordBeatsElapsed;
     return {
       enabled: true,
       currentChords: this.chordRunner.getCurrentChords(),
       activeChordIndex: this.chordRunner.getActiveChordIndex(),
       nextChords: this.chordRunner.getNextChords(),
-      beatIndexInChord: standby ? 0 : this.chordBeatsElapsed,
-      totalBeatsInChord: this.getCurrentChordTotalBeats(),
+      beatIndexInChord,
+      totalBeatsInChord,
       standby,
+      countIn,
     };
   }
 
@@ -636,27 +651,39 @@ export class MetronomeEngine {
     if (this.currentSubBeat >= this.config.subdivision) {
       this.currentSubBeat = 0;
 
+      const nextBeat = (this.currentBeat + 1) % this.config.beatsPerBar;
+      const reachedBarBoundary = nextBeat === 0;
+
       // Advance chord progression on active beats (pause during tempo rest/count-in; continue during bar-mute)
       const isChordPaused =
         this.config.trainer.mode === 'tempo' &&
         (this.tempoPhase === 'rest' || this.tempoPhase === 'countin');
       if (this.config.chordCycle.enabled && !isChordPaused) {
-        this.chordBeatsElapsed += 1;
-        if (this.chordBeatsElapsed >= this.getCurrentChordTotalBeats()) {
-          this.chordRunner.advance();
-          this.chordBeatsElapsed = 0;
-          if (this.config.chordCycle.barsPerChord === 0.5 && this.config.beatsPerBar > 1) {
-            this.chordHalfSlot = this.chordHalfSlot === 0 ? 1 : 0;
-          } else {
-            this.chordHalfSlot = 0;
+        if (this.chordInCountIn) {
+          if (reachedBarBoundary) {
+            this.chordInCountIn = false;
+          }
+        } else {
+          this.chordBeatsElapsed += 1;
+          if (this.chordBeatsElapsed >= this.getCurrentChordTotalBeats()) {
+            const keyChanged = this.chordRunner.advance();
+            this.chordBeatsElapsed = 0;
+            if (keyChanged && this.config.chordCycle.countInBar) {
+              this.chordInCountIn = true;
+              this.chordHalfSlot = 0;
+            } else if (this.config.chordCycle.barsPerChord === 0.5 && this.config.beatsPerBar > 1) {
+              this.chordHalfSlot = this.chordHalfSlot === 0 ? 1 : 0;
+            } else {
+              this.chordHalfSlot = 0;
+            }
           }
         }
       }
 
-      this.currentBeat = (this.currentBeat + 1) % this.config.beatsPerBar;
+      this.currentBeat = nextBeat;
 
       // Completed a full bar
-      if (this.currentBeat === 0) {
+      if (reachedBarBoundary) {
         this.onBarBoundary();
       }
     }
@@ -741,6 +768,7 @@ export class MetronomeEngine {
         if (silentRestSec <= 0.001) {
           // Rest duration is <= 1 bar at new BPM: give full 1-bar count-in immediately
           this.tempoPhase = 'countin';
+          this.chordInCountIn = false;
           this.config.bpm = nextBpm;
           this.pendingBpmChange = nextBpm;
           return;
@@ -751,6 +779,7 @@ export class MetronomeEngine {
         this.tempoPhaseEndTime = this.tempoCountInStartTime + oneBarAtNewBpm;
         this.tempoPendingNextBpm = nextBpm;
         this.tempoPhase = 'rest';
+        this.chordInCountIn = false;
         this.nextNoteTime = this.tempoCountInStartTime;
 
         // If time-based timer expires during silent rest, stop directly when it hits 0 (skip count-in)
@@ -803,7 +832,7 @@ export class MetronomeEngine {
           ? Math.min(this.timerBarsCompleted + 1, this.config.timer.bars)
           : undefined,
       timerTotalBars: this.config.timer.mode === 'bars' ? this.config.timer.bars : undefined,
-      chordStatus: this.buildScheduledChordStatus(isChordStandby),
+      chordStatus: this.buildScheduledChordStatus(isChordStandby, beatIndex),
     };
 
     if (this.pendingBpmChange !== null) {

@@ -378,6 +378,46 @@ export function ChordCycleSheet({
                 </div>
               </div>
 
+              {/* Count-in bar before key change */}
+              <div className="flex flex-col gap-1.5 rounded-xl border border-border-subtle bg-card px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-foreground">換調預備拍</span>
+
+                  <fieldset
+                    aria-label="換調預備拍"
+                    className="flex overflow-hidden rounded-lg border border-border bg-background"
+                  >
+                    {[
+                      { value: true, label: '1 小節' },
+                      { value: false, label: '無縫' },
+                    ].map((option) => {
+                      const active = chordCycle.countInBar === option.value;
+                      return (
+                        <button
+                          key={option.label}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => update({ countInBar: option.value })}
+                          className={`px-2.5 py-1 text-xs font-medium transition ${
+                            active
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:text-white'
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </fieldset>
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {chordCycle.countInBar
+                    ? '起播與每次切換調性前插入 1 小節預備拍，方便換把位與準備新調。'
+                    : '起播直接進入第 1 調，切換調性時無縫銜接不留緩衝。'}
+                </p>
+              </div>
+
               {/* Live sequence preview */}
               <div className="rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
                 <span className="mr-1.5 text-foreground-subtle">順序預覽</span>
