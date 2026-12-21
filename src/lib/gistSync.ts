@@ -1,18 +1,25 @@
 import { type MetronomePreset, sanitizePresetsList } from '../types/metronome';
 
 export const GIST_FILENAME = 'metronome-presets.json';
+export const GIST_SYNC_SCHEMA_VERSION = 1;
 const GIST_DESCRIPTION = 'Metronome Presets Cloud Sync';
 const GITHUB_API_BASE = 'https://api.github.com';
 const MAX_GIST_LIST_PAGES = 5;
 
 export interface GistSyncPayload {
-  version: 1;
+  version: number;
   updatedAt: number;
   presets: MetronomePreset[];
 }
 
 export type GistSyncErrorCode =
-  'unauthorized' | 'forbidden' | 'not-found' | 'network' | 'invalid-data' | 'unknown';
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not-found'
+  | 'network'
+  | 'invalid-data'
+  | 'unsupported-version'
+  | 'unknown';
 
 export class GistSyncError extends Error {
   readonly code: GistSyncErrorCode;
@@ -126,11 +133,33 @@ export async function readSyncGist(
     }
   }
 
-  let parsed: Partial<GistSyncPayload>;
+  let rawParsed: unknown;
   try {
-    parsed = JSON.parse(content) as Partial<GistSyncPayload>;
+    rawParsed = JSON.parse(content);
   } catch {
     throw new GistSyncError('invalid-data', '雲端同步檔案格式損毀，無法解析');
+  }
+
+  if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+    throw new GistSyncError('invalid-data', '雲端同步檔案格式損毀，無法解析');
+  }
+
+  const parsed = rawParsed as Partial<GistSyncPayload>;
+
+  if (parsed.version !== undefined) {
+    if (
+      typeof parsed.version !== 'number' ||
+      !Number.isInteger(parsed.version) ||
+      parsed.version < 1
+    ) {
+      throw new GistSyncError('invalid-data', '雲端同步檔案版本格式無效，無法解析');
+    }
+    if (parsed.version > GIST_SYNC_SCHEMA_VERSION) {
+      throw new GistSyncError(
+        'unsupported-version',
+        '雲端資料格式為較新版本，請先更新 App 後再同步',
+      );
+    }
   }
 
   const fallbackUpdatedAt = gist.updated_at ? Date.parse(gist.updated_at) || 0 : 0;
@@ -143,7 +172,7 @@ export async function readSyncGist(
 
   return {
     payload: {
-      version: 1,
+      version: GIST_SYNC_SCHEMA_VERSION,
       updatedAt,
       presets: sanitizePresetsList(parsed.presets),
     },

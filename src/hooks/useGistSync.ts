@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createSyncGist,
   findSyncGist,
+  GIST_SYNC_SCHEMA_VERSION,
   type GistSyncPayload,
   getSyncErrorMessage,
   mergePresetsFirstConnect,
@@ -141,7 +142,7 @@ export function useGistSync({
           syncedUpdatedAt = remote.updatedAt;
         } else if (localUpdatedAt > remote.updatedAt) {
           const pushPayload: GistSyncPayload = {
-            version: 1,
+            version: GIST_SYNC_SCHEMA_VERSION,
             updatedAt: localUpdatedAt,
             presets: localPresets,
           };
@@ -222,7 +223,7 @@ export function useGistSync({
           } else if (remote.presets.length === 0 && localPresets.length > 0) {
             syncedUpdatedAt = Math.max(localUpdatedAt, Date.now());
             const updated = await updateSyncGist(token, gistId, {
-              version: 1,
+              version: GIST_SYNC_SCHEMA_VERSION,
               updatedAt: syncedUpdatedAt,
               presets: localPresets,
             });
@@ -232,7 +233,7 @@ export function useGistSync({
             const merged = mergePresetsFirstConnect(localPresets, remote.presets);
             syncedUpdatedAt = Math.max(localUpdatedAt, remote.updatedAt, Date.now());
             const updated = await updateSyncGist(token, gistId, {
-              version: 1,
+              version: GIST_SYNC_SCHEMA_VERSION,
               updatedAt: syncedUpdatedAt,
               presets: merged,
             });
@@ -244,7 +245,7 @@ export function useGistSync({
         } else {
           syncedUpdatedAt = localUpdatedAt || Date.now();
           const created = await createSyncGist(token, {
-            version: 1,
+            version: GIST_SYNC_SCHEMA_VERSION,
             updatedAt: syncedUpdatedAt,
             presets: localPresets,
           });
