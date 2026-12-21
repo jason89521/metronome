@@ -63,6 +63,17 @@ export default function App() {
     replacePresetsFromSync,
   });
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
+  // Tracks the latest BPM written by Auto Tempo while BPM has not been manually modified
+  const [autoTempoState, setAutoTempoState] = useState<{
+    presetId: string;
+    bpm: number;
+  } | null>(null);
+  const activePresetRef = useRef(activePreset);
+  activePresetRef.current = activePreset;
+  const currentBpmRef = useRef(settings.bpm);
+  currentBpmRef.current = settings.bpm;
+  const autoTempoStateRef = useRef(autoTempoState);
+  autoTempoStateRef.current = autoTempoState;
   const {
     appVersion,
     needRefresh,
@@ -77,6 +88,30 @@ export default function App() {
   const setBpm = useCallback(
     (nextBpm: number) => {
       const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(nextBpm)));
+      autoTempoStateRef.current = null;
+      setAutoTempoState(null);
+      setSettings((prev) => (prev.bpm === clamped ? prev : { ...prev, bpm: clamped }));
+    },
+    [setSettings],
+  );
+
+  const handleAutoBpmChange = useCallback(
+    (nextBpm: number) => {
+      const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(nextBpm)));
+      const preset = activePresetRef.current;
+      if (preset) {
+        const prevBpm = currentBpmRef.current;
+        const prevAuto = autoTempoStateRef.current;
+        const isAutoTracked =
+          prevBpm === preset.settings.bpm ||
+          (prevAuto !== null && prevAuto.presetId === preset.id && prevAuto.bpm === prevBpm);
+        if (isAutoTracked) {
+          const nextAuto = { presetId: preset.id, bpm: clamped };
+          autoTempoStateRef.current = nextAuto;
+          setAutoTempoState(nextAuto);
+        }
+      }
+      currentBpmRef.current = clamped;
       setSettings((prev) => (prev.bpm === clamped ? prev : { ...prev, bpm: clamped }));
     },
     [setSettings],
@@ -94,12 +129,28 @@ export default function App() {
     stop,
     clearTimerCompleted,
     clearTrainerCompleted,
-  } = useMetronomeEngine(settings, setBpm);
+  } = useMetronomeEngine(settings, handleAutoBpmChange);
 
   const isActivePresetModified = useMemo(() => {
     if (!activePreset) return false;
     return !arePresetSettingsEqual(extractPresetSettings(settings), activePreset.settings);
   }, [activePreset, settings]);
+
+  const isActivePresetManuallyModified = useMemo(() => {
+    if (!activePreset) return false;
+    const current = extractPresetSettings(settings);
+    if (
+      autoTempoState &&
+      autoTempoState.presetId === activePreset.id &&
+      current.bpm === autoTempoState.bpm
+    ) {
+      return !arePresetSettingsEqual(
+        { ...current, bpm: activePreset.settings.bpm },
+        activePreset.settings,
+      );
+    }
+    return !arePresetSettingsEqual(current, activePreset.settings);
+  }, [activePreset, autoTempoState, settings]);
 
   const isAtDefaultSettings = useMemo(() => {
     return (
@@ -135,6 +186,8 @@ export default function App() {
 
   const adjustBpm = useCallback(
     (delta: number) => {
+      autoTempoStateRef.current = null;
+      setAutoTempoState(null);
       setSettings((prev) => {
         const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, prev.bpm + delta));
         return prev.bpm === clamped ? prev : { ...prev, bpm: clamped };
@@ -240,6 +293,8 @@ export default function App() {
     (preset: MetronomePreset) => {
       clearTimerCompleted();
       clearTrainerCompleted();
+      autoTempoStateRef.current = null;
+      setAutoTempoState(null);
       setSettings((prev) => applyPresetSettings(prev, preset.settings));
       setActivePresetId(preset.id);
     },
@@ -248,6 +303,8 @@ export default function App() {
 
   const handleCreatePreset = useCallback(
     (name: string) => {
+      autoTempoStateRef.current = null;
+      setAutoTempoState(null);
       createPreset(name, extractPresetSettings(settings));
     },
     [createPreset, settings],
@@ -255,6 +312,8 @@ export default function App() {
 
   const handleOverwritePreset = useCallback(
     (id: string) => {
+      autoTempoStateRef.current = null;
+      setAutoTempoState(null);
       updatePresetSettings(id, extractPresetSettings(settings));
     },
     [settings, updatePresetSettings],
@@ -263,6 +322,8 @@ export default function App() {
   const handleResetSettings = useCallback(() => {
     clearTimerCompleted();
     clearTrainerCompleted();
+    autoTempoStateRef.current = null;
+    setAutoTempoState(null);
     setSettings((prev) => applyPresetSettings(prev, DEFAULT_SETTINGS));
     setActivePresetId(null);
   }, [clearTimerCompleted, clearTrainerCompleted, setActivePresetId, setSettings]);
@@ -306,6 +367,7 @@ export default function App() {
 
       <PresetsBar
         activePreset={activePreset}
+        isPresetModified={isActivePresetManuallyModified}
         presetCount={presets.length}
         trainer={settings.trainer}
         trainerStatus={trainerStatus}

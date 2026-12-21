@@ -10,6 +10,7 @@ import type {
 
 interface PresetsBarProps {
   activePreset: MetronomePreset | null;
+  isPresetModified: boolean;
   presetCount: number;
   trainer: TrainerSettings;
   trainerStatus: TrainerStatus;
@@ -150,6 +151,7 @@ function getChordCycleSummary(chordCycle: ChordCycleSettings): {
 
 export function PresetsBar({
   activePreset,
+  isPresetModified,
   presetCount,
   trainer,
   trainerStatus,
@@ -162,8 +164,11 @@ export function PresetsBar({
   onOpenTimer,
   onOpenChordCycle,
 }: PresetsBarProps) {
+  const isPresetHighlighted = activePreset !== null && isPresetModified;
   const presetAriaLabel = activePreset
-    ? `預設清單，目前使用：${activePreset.name}，點擊開啟管理`
+    ? isPresetHighlighted
+      ? `預設清單，目前使用：${activePreset.name}（已修改），點擊開啟管理`
+      : `預設清單，目前使用：${activePreset.name}，點擊開啟管理`
     : `預設清單，尚未選擇預設（共 ${presetCount} 筆），點擊開啟管理`;
 
   const trainerSummary = getTrainerSummary(trainer, trainerStatus, isPlaying);
@@ -181,15 +186,29 @@ export function PresetsBar({
           type="button"
           onClick={onOpenPresets}
           aria-label={presetAriaLabel}
-          className="group relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-border bg-secondary px-4 py-2 transition hover:border-border-strong hover:bg-surface-elevated active:scale-[0.99] sm:px-6 sm:py-2.5"
+          className={`group relative flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-2 transition active:scale-[0.99] sm:px-6 sm:py-2.5 ${
+            isPresetHighlighted
+              ? 'border-primary/55 bg-primary/[0.07] hover:border-primary/80 hover:bg-primary/[0.11]'
+              : 'border-border bg-secondary hover:border-border-strong hover:bg-surface-elevated'
+          }`}
         >
-          <span className="text-[10px] font-medium tracking-[0.18em] text-muted-foreground uppercase">
-            PRESETS
+          <span
+            className={`max-w-full truncate text-[10px] font-medium ${
+              isPresetHighlighted
+                ? 'tracking-[0.12em] text-primary'
+                : 'tracking-[0.18em] text-muted-foreground uppercase'
+            }`}
+          >
+            {isPresetHighlighted ? 'PRESETS · 已修改' : 'PRESETS'}
           </span>
 
           <div className="mt-0.5 flex max-w-full items-center justify-center">
             {activePreset ? (
-              <span className="truncate text-xs font-light tracking-wide text-foreground group-hover:text-white sm:text-sm">
+              <span
+                className={`truncate text-xs tracking-wide text-foreground group-hover:text-white sm:text-sm ${
+                  isPresetHighlighted ? 'font-normal' : 'font-light'
+                }`}
+              >
                 {activePreset.name}
               </span>
             ) : (
@@ -200,7 +219,11 @@ export function PresetsBar({
           </div>
 
           <ChevronRight
-            className="absolute right-1.5 h-3.5 w-3.5 text-foreground-subtle transition group-hover:translate-x-0.5 group-hover:text-foreground-secondary sm:right-2.5 sm:h-4 sm:w-4"
+            className={`absolute right-1.5 h-3.5 w-3.5 transition group-hover:translate-x-0.5 sm:right-2.5 sm:h-4 sm:w-4 ${
+              isPresetHighlighted
+                ? 'text-primary/75 group-hover:text-primary'
+                : 'text-foreground-subtle group-hover:text-foreground-secondary'
+            }`}
             aria-hidden="true"
           />
         </button>
