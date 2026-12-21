@@ -10,6 +10,7 @@ import { TimerSheet } from './components/TimerSheet';
 import { TopBar } from './components/TopBar';
 import { TrainerSheet } from './components/TrainerSheet';
 import { UpdateBanner } from './components/UpdateBanner';
+import { useGistSync } from './hooks/useGistSync';
 import { useMetronomeEngine } from './hooks/useMetronomeEngine';
 import { usePersistentPresets } from './hooks/usePersistentPresets';
 import { usePersistentSettings } from './hooks/usePersistentSettings';
@@ -48,12 +49,19 @@ export default function App() {
     presets,
     activePresetId,
     activePreset,
+    presetsUpdatedAt,
     setActivePresetId,
     createPreset,
     updatePresetSettings,
     renamePreset,
     deletePreset,
+    replacePresetsFromSync,
   } = usePersistentPresets(extractPresetSettings(settings));
+  const gistSync = useGistSync({
+    presets,
+    presetsUpdatedAt,
+    replacePresetsFromSync,
+  });
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
   const {
     appVersion,
@@ -390,6 +398,18 @@ export default function App() {
         needRefresh={needRefresh}
         updateCheckStatus={updateCheckStatus}
         isUpdating={isUpdating}
+        gistSync={{
+          isConnected: gistSync.isConnected,
+          gistUrl: gistSync.gistUrl,
+          status: gistSync.status,
+          errorMessage: gistSync.errorMessage,
+          lastSyncedAt: gistSync.lastSyncedAt,
+          onConnect: gistSync.connect,
+          onSyncNow: () => {
+            void gistSync.syncNow();
+          },
+          onDisconnect: gistSync.disconnect,
+        }}
         onCheckUpdate={() => {
           void checkForUpdate();
         }}

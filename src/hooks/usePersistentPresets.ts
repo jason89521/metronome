@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   arePresetSettingsEqual,
+  generatePresetId,
   type MetronomePreset,
   type PresetSettings,
   sanitizePresetSettings,
+  sanitizePresetsList,
 } from '../types/metronome';
 
 const STORAGE_KEY = 'metronome:presets:v1';
@@ -11,40 +13,17 @@ const STORAGE_KEY = 'metronome:presets:v1';
 interface StoredPresetsState {
   presets: MetronomePreset[];
   activePresetId: string | null;
-}
-
-function generateId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `preset-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  updatedAt: number;
 }
 
 function loadPresetsState(initialSettings?: PresetSettings): StoredPresetsState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { presets: [], activePresetId: null };
+    if (!raw) return { presets: [], activePresetId: null, updatedAt: 0 };
 
     const parsed = JSON.parse(raw) as Partial<StoredPresetsState>;
-    const seenIds = new Set<string>();
-    const presets: MetronomePreset[] = [];
-
-    if (Array.isArray(parsed.presets)) {
-      for (const item of parsed.presets) {
-        if (!item || typeof item !== 'object') continue;
-        const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : generateId();
-        if (seenIds.has(id)) continue;
-        const name = typeof item.name === 'string' ? item.name.trim() : '';
-        if (!name) continue;
-
-        seenIds.add(id);
-        presets.push({
-          id,
-          name,
-          settings: sanitizePresetSettings(item.settings),
-        });
-      }
-    }
+    const presets = sanitizePresetsList(parsed.presets);
+    const seenIds = new Set(presets.map((p) => p.id));
 
     let activePresetId =
       typeof parsed.activePresetId === 'string' && seenIds.has(parsed.activePresetId)
@@ -59,9 +38,16 @@ function loadPresetsState(initialSettings?: PresetSettings): StoredPresetsState 
       }
     }
 
-    return { presets, activePresetId };
+    const updatedAt =
+      typeof parsed.updatedAt === 'number' &&
+      Number.isFinite(parsed.updatedAt) &&
+      parsed.updatedAt >= 0
+        ? parsed.updatedAt
+        : 0;
+
+    return { presets, activePresetId, updatedAt };
   } catch {
-    return { presets: [], activePresetId: null };
+    return { presets: [], activePresetId: null, updatedAt: 0 };
   }
 }
 
@@ -90,7 +76,7 @@ export function usePersistentPresets(initialSettings?: PresetSettings) {
       if (!name) return null;
 
       const newPreset: MetronomePreset = {
-        id: generateId(),
+        id: generatePresetId(),
         name,
         settings: sanitizePresetSettings(settings),
       };
@@ -98,6 +84,7 @@ export function usePersistentPresets(initialSettings?: PresetSettings) {
       setState((prev) => ({
         presets: [newPreset, ...prev.presets],
         activePresetId: newPreset.id,
+        updatedAt: Date.now(),
       }));
 
       return newPreset;
@@ -112,6 +99,7 @@ export function usePersistentPresets(initialSettings?: PresetSettings) {
       return {
         presets: prev.presets.map((p) => (p.id === id ? { ...p, settings: sanitized } : p)),
         activePresetId: id,
+        updatedAt: Date.now(),
       };
     });
   }, []);
@@ -119,18 +107,42 @@ export function usePersistentPresets(initialSettings?: PresetSettings) {
   const renamePreset = useCallback((id: string, rawName: string) => {
     const name = rawName.trim();
     if (!name) return;
-    setState((prev) => ({
-      ...prev,
-      presets: prev.presets.map((p) => (p.id === id ? { ...p, name } : p)),
-    }));
+    setState((prev) => {
+      if (!prev.presets.some((p) => p.id === id)) return prev;
+      return {
+        ...prev,
+        presets: prev.presets.map((p) => (p.id === id ? { ...p, name } : p)),
+        updatedAt: Date.now(),
+      };
+    });
   }, []);
 
   const deletePreset = useCallback((id: string) => {
-    setState((prev) => ({
-      presets: prev.presets.filter((p) => p.id !== id),
-      activePresetId: prev.activePresetId === id ? null : prev.activePresetId,
-    }));
+    setState((prev) => {
+      if (!prev.presets.some((p) => p.id === id)) return prev;
+      return {
+        presets: prev.presets.filter((p) => p.id !== id),
+        activePresetId: prev.activePresetId === id ? null : prev.activePresetId,
+        updatedAt: Date.now(),
+      };
+    });
   }, []);
+
+  const replacePresetsFromSync = useCallback(
+    (nextPresets: MetronomePreset[], updatedAt: number) => {
+      const sanitized = sanitizePresetsList(nextPresets);
+      setState((prev) => {
+        const stillHasActive =
+          prev.activePresetId !== null && sanitized.some((p) => p.id === prev.activePresetId);
+        return {
+          presets: sanitized,
+          activePresetId: stillHasActive ? prev.activePresetId : null,
+          updatedAt,
+        };
+      });
+    },
+    [],
+  );
 
   const activePreset = state.presets.find((p) => p.id === state.activePresetId) ?? null;
 
@@ -138,10 +150,12 @@ export function usePersistentPresets(initialSettings?: PresetSettings) {
     presets: state.presets,
     activePresetId: state.activePresetId,
     activePreset,
+    presetsUpdatedAt: state.updatedAt,
     setActivePresetId,
     createPreset,
     updatePresetSettings,
     renamePreset,
     deletePreset,
+    replacePresetsFromSync,
   };
 }

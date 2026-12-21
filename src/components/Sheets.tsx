@@ -9,6 +9,7 @@ import {
   type Subdivision,
 } from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
+import { type GistSyncProps, GistSyncSection } from './GistSyncSection';
 import { SubdivisionIcon } from './SubdivisionIcon';
 
 /* ---------------- BPM Quick Adjust Sheet ---------------- */
@@ -269,6 +270,7 @@ interface SettingsSheetProps {
   needRefresh: boolean;
   updateCheckStatus: UpdateCheckStatus;
   isUpdating: boolean;
+  gistSync: GistSyncProps;
   onCheckUpdate: () => void;
   onApplyUpdate: () => void;
   onClose: () => void;
@@ -300,6 +302,7 @@ export function SettingsSheet({
   needRefresh,
   updateCheckStatus,
   isUpdating,
+  gistSync,
   onCheckUpdate,
   onApplyUpdate,
   onClose,
@@ -310,6 +313,8 @@ export function SettingsSheet({
   return (
     <BottomSheet open={open} title="設定" onClose={onClose}>
       <div className="flex flex-col gap-5">
+        <GistSyncSection sheetOpen={open} {...gistSync} />
+
         <div>
           <p className="mb-2.5 text-xs text-muted-foreground">版本與更新</p>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-secondary px-4 py-3">

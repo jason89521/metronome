@@ -498,6 +498,40 @@ export function sanitizeMetronomeSettings(
   };
 }
 
+export function generatePresetId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `preset-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function sanitizePresetsList(raw: unknown): MetronomePreset[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const presets: MetronomePreset[] = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const candidate = item as Partial<MetronomePreset>;
+    const id =
+      typeof candidate.id === 'string' && candidate.id.trim()
+        ? candidate.id.trim()
+        : generatePresetId();
+    if (seenIds.has(id)) continue;
+    const name = typeof candidate.name === 'string' ? candidate.name.trim() : '';
+    if (!name) continue;
+
+    seenIds.add(id);
+    presets.push({
+      id,
+      name,
+      settings: sanitizePresetSettings(candidate.settings),
+    });
+  }
+
+  return presets;
+}
+
 export const SUBDIVISION_OPTIONS: { value: Subdivision; label: string; shortLabel: string }[] = [
   { value: 1, label: '四分音符（每拍 1 響）', shortLabel: '1' },
   { value: 2, label: '八分音符（每拍 2 響）', shortLabel: '2' },
