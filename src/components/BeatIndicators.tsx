@@ -1,19 +1,19 @@
 import type { ChordCycleStatus, TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
 import { getDirectionShortLabel, getMovementShortLabel, getPreviewChords } from '../lib/chordCycle';
-import type { BeatAccent, ChordCycleSettings } from '../types/metronome';
+import type { BeatAccent, TrainerSettings } from '../types/metronome';
 
 interface BeatIndicatorsProps {
   accents: BeatAccent[];
   activeBeat: number | null;
   isPlaying: boolean;
+  trainer: TrainerSettings;
   trainerStatus: TrainerStatus;
   timerStatus: TimerStatus;
   timerCompleted: boolean;
   trainerCompleted: boolean;
-  chordCycle: ChordCycleSettings;
   chordCycleStatus: ChordCycleStatus | null;
   onCycleAccent: (index: number) => void;
-  onOpenChordCycle: () => void;
+  onOpenTrainer: () => void;
 }
 
 const ACCENT_LABEL: Record<BeatAccent, string> = {
@@ -117,14 +117,14 @@ export function BeatIndicators({
   accents,
   activeBeat,
   isPlaying,
+  trainer,
   trainerStatus,
   timerStatus,
   timerCompleted,
   trainerCompleted,
-  chordCycle,
   chordCycleStatus,
   onCycleAccent,
-  onOpenChordCycle,
+  onOpenTrainer,
 }: BeatIndicatorsProps) {
   const count = accents.length;
   const isLightsOut =
@@ -168,36 +168,35 @@ export function BeatIndicators({
     statusBanner = { text: '練習完成', accent: true };
   }
 
-  const previewChords = chordCycle.enabled ? getPreviewChords(chordCycle) : null;
-  const isAutoAdvance = chordCycle.autoAdvanceMovement && chordCycle.movement !== 'random';
-  const activeChordDisplay = chordCycle.enabled
+  const isChordMode = trainer.mode === 'chord';
+  const chordConfig = trainer.chord;
+  const previewChords = isChordMode ? getPreviewChords(chordConfig) : null;
+  const isAutoAdvance = chordConfig.autoAdvanceMovement && chordConfig.movement !== 'random';
+  const activeChordDisplay = isChordMode
     ? isPlaying && chordCycleStatus?.enabled
       ? {
           currentChords: chordCycleStatus.currentChords,
           activeChordIndex: chordCycleStatus.activeChordIndex,
           nextChords: chordCycleStatus.nextChords,
-          progressPercent: chordCycleStatus.standby
-            ? 0
-            : chordCycleStatus.countIn
-              ? Math.min(
-                  100,
-                  Math.round(
-                    ((chordCycleStatus.beatIndexInChord + 1) /
-                      Math.max(1, chordCycleStatus.totalBeatsInChord)) *
-                      100,
-                  ),
-                )
-              : Math.min(
-                  100,
-                  Math.round(
-                    ((chordCycleStatus.activeChordIndex +
-                      (chordCycleStatus.beatIndexInChord + 1) /
-                        Math.max(1, chordCycleStatus.totalBeatsInChord)) /
-                      Math.max(1, chordCycleStatus.currentChords.length)) *
-                      100,
-                  ),
+          progressPercent: chordCycleStatus.countIn
+            ? Math.min(
+                100,
+                Math.round(
+                  ((chordCycleStatus.beatIndexInChord + 1) /
+                    Math.max(1, chordCycleStatus.totalBeatsInChord)) *
+                    100,
                 ),
-          standby: chordCycleStatus.standby,
+              )
+            : Math.min(
+                100,
+                Math.round(
+                  ((chordCycleStatus.activeChordIndex +
+                    (chordCycleStatus.beatIndexInChord + 1) /
+                      Math.max(1, chordCycleStatus.totalBeatsInChord)) /
+                    Math.max(1, chordCycleStatus.currentChords.length)) *
+                    100,
+                ),
+              ),
           countIn: chordCycleStatus.countIn,
           countInBeat: chordCycleStatus.beatIndexInChord + 1,
           countInTotalBeats: chordCycleStatus.totalBeatsInChord,
@@ -209,11 +208,10 @@ export function BeatIndicators({
           activeChordIndex: 0,
           nextChords: previewChords?.nextChords ?? ['C'],
           progressPercent: 0,
-          standby: false,
           countIn: false,
           countInBeat: 1,
           countInTotalBeats: Math.max(1, accents.length),
-          currentMovement: chordCycle.movement,
+          currentMovement: chordConfig.movement,
           nextMovement: null,
         }
     : null;
@@ -221,24 +219,24 @@ export function BeatIndicators({
   const currentChordLabel = activeChordDisplay ? activeChordDisplay.currentChords.join(' | ') : '';
   const nextChordLabel = activeChordDisplay ? activeChordDisplay.nextChords.join(' | ') : '';
   const isPairedDisplay = (activeChordDisplay?.currentChords.length ?? 0) > 1;
-  const isChordDimmed = Boolean(activeChordDisplay?.standby || activeChordDisplay?.countIn);
+  const isChordDimmed = Boolean(activeChordDisplay?.countIn);
   const currentMovementLabel = activeChordDisplay
     ? getMovementShortLabel(activeChordDisplay.currentMovement)
     : '';
-  const directionLabel = getDirectionShortLabel(chordCycle.direction);
+  const directionLabel = getDirectionShortLabel(chordConfig.direction);
   const nextMovementLabel = activeChordDisplay?.nextMovement
     ? getMovementShortLabel(activeChordDisplay.nextMovement)
     : null;
 
   return (
     <section
-      aria-label={chordCycle.enabled ? '轉調和弦顯示區' : '節拍指示區'}
+      aria-label={isChordMode ? '轉調和弦顯示區' : '節拍指示區'}
       className="flex min-h-0 flex-1 flex-col items-center justify-center bg-background px-5 py-4"
     >
       {activeChordDisplay ? (
         <button
           type="button"
-          onClick={onOpenChordCycle}
+          onClick={onOpenTrainer}
           aria-label={
             activeChordDisplay.countIn
               ? `預備拍第 ${activeChordDisplay.countInBeat} 拍，共 ${activeChordDisplay.countInTotalBeats} 拍，即將進入 ${currentChordLabel}，點擊開啟轉調設定`
@@ -247,11 +245,7 @@ export function BeatIndicators({
           className="group flex w-full max-w-md flex-col items-center justify-center rounded-2xl px-3 py-2 transition active:scale-[0.99]"
         >
           <div className="mb-1.5 flex h-5 items-center justify-center">
-            {activeChordDisplay.standby ? (
-              <span className="text-[11px] font-medium tracking-[0.18em] text-primary/80 uppercase">
-                {isAutoAdvance ? `即將開始 · ${currentMovementLabel}` : '即將開始'}
-              </span>
-            ) : activeChordDisplay.countIn ? (
+            {activeChordDisplay.countIn ? (
               <span className="text-xs font-medium tabular-nums tracking-[0.12em] text-primary">
                 預備拍 · {activeChordDisplay.countInBeat} / {activeChordDisplay.countInTotalBeats}
                 {isAutoAdvance ? ` · ${currentMovementLabel}` : ''}
@@ -414,7 +408,7 @@ export function BeatIndicators({
         </p>
       ) : (
         <p className="mt-4 text-xs tracking-wide text-foreground-subtle sm:mt-6">
-          {chordCycle.enabled ? '點擊和弦區調整轉調設定' : '點擊圓點切換：強音 > / 普通 / 靜音'}
+          {isChordMode ? '點擊和弦區調整轉調設定' : '點擊圓點切換：強音 > / 普通 / 靜音'}
         </p>
       )}
     </section>

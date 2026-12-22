@@ -1,12 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import type { ChordCycleStatus, TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
 import { getMovementShortLabel, getTemplateShortLabel } from '../lib/chordCycle';
-import type {
-  ChordCycleSettings,
-  MetronomePreset,
-  TimerSettings,
-  TrainerSettings,
-} from '../types/metronome';
+import type { MetronomePreset, TimerSettings, TrainerSettings } from '../types/metronome';
 
 interface PresetsBarProps {
   activePreset: MetronomePreset | null;
@@ -16,13 +11,11 @@ interface PresetsBarProps {
   trainerStatus: TrainerStatus;
   timer: TimerSettings;
   timerStatus: TimerStatus;
-  chordCycle: ChordCycleSettings;
   chordCycleStatus: ChordCycleStatus | null;
   isPlaying: boolean;
   onOpenPresets: () => void;
   onOpenTrainer: () => void;
   onOpenTimer: () => void;
-  onOpenChordCycle: () => void;
 }
 
 function formatCountdown(seconds?: number): string {
@@ -36,10 +29,29 @@ function formatCountdown(seconds?: number): string {
 function getTrainerSummary(
   trainer: TrainerSettings,
   status: TrainerStatus,
+  chordCycleStatus: ChordCycleStatus | null,
   isPlaying: boolean,
 ): { text: string; highlight: boolean } {
   if (trainer.mode === 'off') {
     return { text: '關閉', highlight: false };
+  }
+
+  if (trainer.mode === 'chord') {
+    const tpl = getTemplateShortLabel(trainer.chord.template, trainer.chord.quality);
+    if (isPlaying && chordCycleStatus?.enabled) {
+      const mov = getMovementShortLabel(chordCycleStatus.currentMovement);
+      return {
+        text: `${tpl} · ${mov}`,
+        highlight: true,
+      };
+    }
+    const mov = getMovementShortLabel(trainer.chord.movement);
+    const suffix =
+      trainer.chord.autoAdvanceMovement && trainer.chord.movement !== 'random' ? '→' : '';
+    return {
+      text: `${tpl} · ${mov}${suffix}`,
+      highlight: true,
+    };
   }
 
   if (isPlaying) {
@@ -135,33 +147,6 @@ function getTimerSummary(
   };
 }
 
-function getChordCycleSummary(
-  chordCycle: ChordCycleSettings,
-  status: ChordCycleStatus | null,
-  isPlaying: boolean,
-): {
-  text: string;
-  highlight: boolean;
-} {
-  if (!chordCycle.enabled) {
-    return { text: '關閉', highlight: false };
-  }
-  const tpl = getTemplateShortLabel(chordCycle.template, chordCycle.quality);
-  if (isPlaying && status?.enabled) {
-    const mov = getMovementShortLabel(status.currentMovement);
-    return {
-      text: `${tpl} · ${mov}`,
-      highlight: true,
-    };
-  }
-  const mov = getMovementShortLabel(chordCycle.movement);
-  const suffix = chordCycle.autoAdvanceMovement && chordCycle.movement !== 'random' ? '→' : '';
-  return {
-    text: `${tpl} · ${mov}${suffix}`,
-    highlight: true,
-  };
-}
-
 export function PresetsBar({
   activePreset,
   isPresetModified,
@@ -170,13 +155,11 @@ export function PresetsBar({
   trainerStatus,
   timer,
   timerStatus,
-  chordCycle,
   chordCycleStatus,
   isPlaying,
   onOpenPresets,
   onOpenTrainer,
   onOpenTimer,
-  onOpenChordCycle,
 }: PresetsBarProps) {
   const isPresetHighlighted = activePreset !== null && isPresetModified;
   const presetAriaLabel = activePreset
@@ -185,22 +168,20 @@ export function PresetsBar({
       : `預設清單，目前使用：${activePreset.name}，點擊開啟管理`
     : `預設清單，尚未選擇預設（共 ${presetCount} 筆），點擊開啟管理`;
 
-  const trainerSummary = getTrainerSummary(trainer, trainerStatus, isPlaying);
+  const trainerSummary = getTrainerSummary(trainer, trainerStatus, chordCycleStatus, isPlaying);
   const isTrainerActive = trainer.mode !== 'off';
   const timerSummary = getTimerSummary(timer, timerStatus, isPlaying);
   const isTimerActive = timer.mode !== 'off';
-  const chordSummary = getChordCycleSummary(chordCycle, chordCycleStatus, isPlaying);
-  const isChordActive = chordCycle.enabled;
 
   return (
     <section className="bg-secondary px-2 pt-2 pb-0">
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2">
         {/* 1: Presets */}
         <button
           type="button"
           onClick={onOpenPresets}
           aria-label={presetAriaLabel}
-          className={`group relative flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-2 transition active:scale-[0.99] sm:px-6 sm:py-2.5 ${
+          className={`group relative col-span-2 flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-2 transition active:scale-[0.99] sm:col-span-1 sm:px-6 sm:py-2.5 ${
             isPresetHighlighted
               ? 'border-primary/55 bg-primary/[0.07] hover:border-primary/80 hover:bg-primary/[0.11]'
               : 'border-border bg-secondary hover:border-border-strong hover:bg-surface-elevated'
@@ -317,47 +298,6 @@ export function PresetsBar({
           <ChevronRight
             className={`absolute right-1.5 h-3.5 w-3.5 transition group-hover:translate-x-0.5 sm:right-2.5 sm:h-4 sm:w-4 ${
               isTimerActive
-                ? 'text-primary/75 group-hover:text-primary'
-                : 'text-foreground-subtle group-hover:text-foreground-secondary'
-            }`}
-            aria-hidden="true"
-          />
-        </button>
-
-        {/* 4: Chord Cycle (Transposition) */}
-        <button
-          type="button"
-          onClick={onOpenChordCycle}
-          aria-label={`轉調，目前狀態：${chordSummary.text}，點擊設定`}
-          className={`group relative flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-2 transition active:scale-[0.99] sm:px-6 sm:py-2.5 ${
-            isChordActive
-              ? 'border-primary/55 bg-primary/[0.07] hover:border-primary/80 hover:bg-primary/[0.11]'
-              : 'border-border bg-secondary hover:border-border-strong hover:bg-surface-elevated'
-          }`}
-        >
-          <span
-            className={`text-[10px] font-medium tracking-[0.16em] ${
-              isChordActive ? 'text-primary' : 'text-muted-foreground'
-            }`}
-          >
-            轉調
-          </span>
-
-          <div className="mt-0.5 flex max-w-full items-center justify-center">
-            <span
-              className={`truncate text-xs tabular-nums tracking-wide sm:text-sm ${
-                chordSummary.highlight
-                  ? 'font-normal text-foreground group-hover:text-white'
-                  : 'font-light text-muted-foreground'
-              }`}
-            >
-              {chordSummary.text}
-            </span>
-          </div>
-
-          <ChevronRight
-            className={`absolute right-1.5 h-3.5 w-3.5 transition group-hover:translate-x-0.5 sm:right-2.5 sm:h-4 sm:w-4 ${
-              isChordActive
                 ? 'text-primary/75 group-hover:text-primary'
                 : 'text-foreground-subtle group-hover:text-foreground-secondary'
             }`}

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BeatIndicators } from './components/BeatIndicators';
 import { BottomBar } from './components/BottomBar';
-import { ChordCycleSheet } from './components/ChordCycleSheet';
 import { ControlPanel } from './components/ControlPanel';
 import { PresetsBar } from './components/PresetsBar';
 import { PresetsSheet } from './components/PresetsSheet';
@@ -19,7 +18,6 @@ import {
   applyPresetSettings,
   arePresetSettingsEqual,
   type BeatUnit,
-  type ChordCycleSettings,
   cycleAccent,
   DEFAULT_SETTINGS,
   extractPresetSettings,
@@ -33,15 +31,7 @@ import {
 } from './types/metronome';
 
 type ActiveSheet =
-  | 'none'
-  | 'bpm'
-  | 'timeSignature'
-  | 'subdivision'
-  | 'settings'
-  | 'presets'
-  | 'trainer'
-  | 'timer'
-  | 'chordCycle';
+  'none' | 'bpm' | 'timeSignature' | 'subdivision' | 'settings' | 'presets' | 'trainer' | 'timer';
 
 export default function App() {
   const [settings, setSettings] = usePersistentSettings();
@@ -282,13 +272,6 @@ export default function App() {
     [clearTimerCompleted, setSettings],
   );
 
-  const handleChordCycleChange = useCallback(
-    (chordCycle: ChordCycleSettings) => {
-      setSettings((prev) => ({ ...prev, chordCycle }));
-    },
-    [setSettings],
-  );
-
   const handleSelectPreset = useCallback(
     (preset: MetronomePreset) => {
       clearTimerCompleted();
@@ -355,14 +338,14 @@ export default function App() {
         accents={settings.accents}
         activeBeat={activeBeat}
         isPlaying={isPlaying}
+        trainer={settings.trainer}
         trainerStatus={trainerStatus}
         timerStatus={timerStatus}
         timerCompleted={timerCompleted}
         trainerCompleted={trainerCompleted}
-        chordCycle={settings.chordCycle}
         chordCycleStatus={chordCycleStatus}
         onCycleAccent={handleCycleAccent}
-        onOpenChordCycle={() => setActiveSheet('chordCycle')}
+        onOpenTrainer={() => setActiveSheet('trainer')}
       />
 
       <PresetsBar
@@ -373,13 +356,11 @@ export default function App() {
         trainerStatus={trainerStatus}
         timer={settings.timer}
         timerStatus={timerStatus}
-        chordCycle={settings.chordCycle}
         chordCycleStatus={chordCycleStatus}
         isPlaying={isPlaying}
         onOpenPresets={() => setActiveSheet('presets')}
         onOpenTrainer={() => setActiveSheet('trainer')}
         onOpenTimer={() => setActiveSheet('timer')}
-        onOpenChordCycle={() => setActiveSheet('chordCycle')}
       />
 
       <ControlPanel
@@ -425,13 +406,6 @@ export default function App() {
         open={activeSheet === 'timer'}
         timer={settings.timer}
         onChangeTimer={handleTimerChange}
-        onClose={() => setActiveSheet('none')}
-      />
-
-      <ChordCycleSheet
-        open={activeSheet === 'chordCycle'}
-        chordCycle={settings.chordCycle}
-        onChangeChordCycle={handleChordCycleChange}
         onClose={() => setActiveSheet('none')}
       />
 

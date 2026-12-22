@@ -1,7 +1,7 @@
 import { type MetronomePreset, sanitizePresetsList } from '../types/metronome';
 
 export const GIST_FILENAME = 'metronome-presets.json';
-export const GIST_SYNC_SCHEMA_VERSION = 1;
+export const GIST_SYNC_SCHEMA_VERSION = 2;
 const GIST_DESCRIPTION = 'Metronome Presets Cloud Sync';
 const GITHUB_API_BASE = 'https://api.github.com';
 const MAX_GIST_LIST_PAGES = 5;

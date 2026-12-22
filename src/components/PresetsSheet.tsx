@@ -186,8 +186,7 @@ export function PresetsSheet({
             <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-7 text-center">
               <p className="text-sm text-foreground-secondary">尚未儲存任何預設</p>
               <p className="mt-1 text-xs leading-relaxed text-foreground-subtle">
-                將目前的
-                BPM、拍號、重音、切分、練習模式、計時與轉調設定命名儲存後，即可隨時一鍵切換。
+                將目前的 BPM、拍號、重音、切分、練習模式與計時設定命名儲存後，即可隨時一鍵切換。
               </p>
             </div>
           ) : (
@@ -320,16 +319,16 @@ export function PresetsSheet({
                             </span>
                           </>
                         )}
-                        {preset.settings.chordCycle.enabled && (
+                        {preset.settings.trainer.mode === 'chord' && (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="text-primary">
                               轉調{' '}
                               {getTemplateShortLabel(
-                                preset.settings.chordCycle.template,
-                                preset.settings.chordCycle.quality,
+                                preset.settings.trainer.chord.template,
+                                preset.settings.trainer.chord.quality,
                               )}{' '}
-                              {getMovementShortLabel(preset.settings.chordCycle.movement)}
+                              {getMovementShortLabel(preset.settings.trainer.chord.movement)}
                             </span>
                           </>
                         )}

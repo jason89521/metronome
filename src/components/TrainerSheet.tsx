@@ -8,6 +8,7 @@ import {
   type TrainerSettings,
 } from '../types/metronome';
 import { BottomSheet } from './BottomSheet';
+import { ChordTrainerPanel } from './ChordTrainerPanel';
 import { CollapsiblePanel } from './CollapsiblePanel';
 
 interface TrainerSheetProps {
@@ -21,6 +22,7 @@ const MODE_OPTIONS: { id: TrainerMode; label: string }[] = [
   { id: 'off', label: '關閉' },
   { id: 'tempo', label: '自動加速' },
   { id: 'mute', label: '間隔靜音' },
+  { id: 'chord', label: '轉調' },
 ];
 
 interface NumberStepperProps {
@@ -167,14 +169,21 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
     });
   };
 
+  const updateChord = (patch: Partial<TrainerSettings['chord']>) => {
+    onChangeTrainer({
+      ...trainer,
+      chord: { ...trainer.chord, ...patch },
+    });
+  };
+
   return (
     <BottomSheet open={open} title="練習模式" onClose={onClose}>
       <div className="flex flex-col gap-4">
-        {/* 3-way mutually exclusive mode selector */}
+        {/* 4-way mutually exclusive mode selector */}
         <div
           role="tablist"
           aria-label="練習模式選擇"
-          className="grid grid-cols-3 gap-1.5 rounded-xl border border-border-subtle bg-background p-1"
+          className="grid grid-cols-4 gap-1 rounded-xl border border-border-subtle bg-background p-1"
         >
           {MODE_OPTIONS.map((option) => {
             const active = trainer.mode === option.id;
@@ -202,7 +211,8 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
             <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-6 text-center">
               <p className="text-sm text-foreground-secondary">目前未啟用練習模式</p>
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                可於上方選擇「自動加速」進行定時休息並漸進提速，或「間隔靜音」訓練內在節奏感。
+                可於上方選擇「自動加速」漸進提速、「間隔靜音」訓練內在節奏感，或「轉調」練習 12
+                調和弦循環。
               </p>
             </div>
           </CollapsiblePanel>
@@ -356,6 +366,10 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
                 （靜音期間拍點燈號完全熄滅）並循環進行。
               </div>
             </div>
+          </CollapsiblePanel>
+
+          <CollapsiblePanel open={trainer.mode === 'chord'}>
+            <ChordTrainerPanel chord={trainer.chord} onChangeChord={updateChord} />
           </CollapsiblePanel>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import type {
-  ChordCycleSettings,
   ChordCycleTemplate,
   ChordQuality,
+  ChordTrainerConfig,
   KeyDirection,
   KeyMovement,
 } from '../types/metronome';
@@ -151,7 +151,7 @@ function shuffleKeys(keys: number[]): number[] {
   return arr;
 }
 
-export function getPreviewChords(settings: ChordCycleSettings): {
+export function getPreviewChords(settings: ChordTrainerConfig): {
   currentChords: string[];
   nextChords: string[];
 } {
@@ -204,7 +204,7 @@ export function formatBarsPerChord(barsPerChord: number): string {
 }
 
 export class ChordCycleRunner {
-  private settings: ChordCycleSettings;
+  private settings: ChordTrainerConfig;
   private currentMovement: KeyMovement = 'half-step';
   private fixedKeyUnits: string[][] = [];
   private keyCursor = 0;
@@ -215,7 +215,7 @@ export class ChordCycleRunner {
   private randomBag: number[] = [];
   private lastRandomKey: number | null = null;
 
-  constructor(settings: ChordCycleSettings) {
+  constructor(settings: ChordTrainerConfig) {
     this.settings = settings;
     this.reset(settings);
   }
@@ -237,7 +237,7 @@ export class ChordCycleRunner {
     );
   }
 
-  public reset(settings: ChordCycleSettings): void {
+  public reset(settings: ChordTrainerConfig): void {
     this.settings = settings;
     this.currentMovement = settings.movement;
     this.keyCursor = 0;
