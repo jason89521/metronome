@@ -26,6 +26,7 @@ export interface ChordCycleSettings {
   startKeyIndex: number; // 0..11
   movement: KeyMovement;
   direction: KeyDirection;
+  autoAdvanceMovement: boolean; // true = advance through the 6 deterministic movement rules after each cycle
   barsPerChord: number; // 0.5 (half-bar) or integer 1..16
   countInBar: boolean; // true = 1-bar count-in before first key and every key change
 }
@@ -108,6 +109,7 @@ export const DEFAULT_CHORD_CYCLE_SETTINGS: ChordCycleSettings = {
   startKeyIndex: 0, // C (Dm7 -> G7)
   movement: 'half-step',
   direction: 'ping-pong',
+  autoAdvanceMovement: false,
   barsPerChord: 1,
   countInBar: true,
 };
@@ -321,6 +323,7 @@ export function cloneChordCycleSettings(chordCycle: ChordCycleSettings): ChordCy
     startKeyIndex: chordCycle.startKeyIndex,
     movement: chordCycle.movement,
     direction: chordCycle.direction,
+    autoAdvanceMovement: chordCycle.autoAdvanceMovement,
     barsPerChord: chordCycle.barsPerChord,
     countInBar: chordCycle.countInBar,
   };
@@ -353,6 +356,11 @@ export function sanitizeChordCycleSettings(
     ? (raw?.direction as KeyDirection)
     : DEFAULT_CHORD_CYCLE_SETTINGS.direction;
 
+  const autoAdvanceMovement =
+    typeof raw?.autoAdvanceMovement === 'boolean'
+      ? raw.autoAdvanceMovement
+      : DEFAULT_CHORD_CYCLE_SETTINGS.autoAdvanceMovement;
+
   let barsPerChord = DEFAULT_CHORD_CYCLE_SETTINGS.barsPerChord;
   if (typeof raw?.barsPerChord === 'number' && Number.isFinite(raw.barsPerChord)) {
     if (raw.barsPerChord === 0.5) {
@@ -372,6 +380,7 @@ export function sanitizeChordCycleSettings(
     startKeyIndex,
     movement,
     direction,
+    autoAdvanceMovement,
     barsPerChord,
     countInBar,
   };
@@ -385,6 +394,7 @@ export function areChordCycleSettingsEqual(a: ChordCycleSettings, b: ChordCycleS
     a.startKeyIndex === b.startKeyIndex &&
     a.movement === b.movement &&
     a.direction === b.direction &&
+    a.autoAdvanceMovement === b.autoAdvanceMovement &&
     a.barsPerChord === b.barsPerChord &&
     a.countInBar === b.countInBar
   );

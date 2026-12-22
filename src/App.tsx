@@ -374,6 +374,7 @@ export default function App() {
         timer={settings.timer}
         timerStatus={timerStatus}
         chordCycle={settings.chordCycle}
+        chordCycleStatus={chordCycleStatus}
         isPlaying={isPlaying}
         onOpenPresets={() => setActiveSheet('presets')}
         onOpenTrainer={() => setActiveSheet('trainer')}

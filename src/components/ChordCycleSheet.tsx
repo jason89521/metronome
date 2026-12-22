@@ -274,7 +274,7 @@ export function ChordCycleSheet({
                   </Select>
                 </div>
 
-                {/* Direction (hidden when random) */}
+                {/* Direction & Auto-advance (hidden when random) */}
                 <CollapsiblePanel open={chordCycle.movement !== 'random'}>
                   <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-3.5 py-2.5">
                     <span className="text-sm font-medium text-foreground">方向</span>
@@ -303,6 +303,45 @@ export function ChordCycleSheet({
                         </SelectGroup>
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 border-t border-border-subtle px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-foreground">循環方式</span>
+
+                      <fieldset
+                        aria-label="循環方式"
+                        className="flex overflow-hidden rounded-lg border border-border bg-background"
+                      >
+                        {[
+                          { value: false, label: '固定' },
+                          { value: true, label: '依序遞進' },
+                        ].map((option) => {
+                          const active = chordCycle.autoAdvanceMovement === option.value;
+                          return (
+                            <button
+                              key={option.label}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => update({ autoAdvanceMovement: option.value })}
+                              className={`px-2.5 py-1 text-xs font-medium transition ${
+                                active
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'text-muted-foreground hover:text-white'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </fieldset>
+                    </div>
+
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      {chordCycle.autoAdvanceMovement
+                        ? '每回到起始調即切換下一個移動規則'
+                        : '維持單一移動規則反覆循環。'}
+                    </p>
                   </div>
                 </CollapsiblePanel>
               </div>

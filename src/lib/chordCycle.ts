@@ -24,7 +24,18 @@ const II_V_BY_KEY: readonly [string, string][] = [
   ['C#m7', 'F#7'], // B
 ];
 
-const MOVEMENT_SEMITONES: Record<Exclude<KeyMovement, 'random'>, number> = {
+export type DeterministicKeyMovement = Exclude<KeyMovement, 'random'>;
+
+export const DETERMINISTIC_MOVEMENT_ORDER: readonly DeterministicKeyMovement[] = [
+  'half-step',
+  'whole-step',
+  'minor-3rd',
+  'major-3rd',
+  'fourths',
+  'fifths',
+];
+
+const MOVEMENT_SEMITONES: Record<DeterministicKeyMovement, number> = {
   'half-step': 1,
   'whole-step': 2,
   'minor-3rd': 3,
@@ -166,8 +177,20 @@ export function getPreviewChords(settings: ChordCycleSettings): {
   };
 }
 
+export function getNextDeterministicMovement(
+  movement: DeterministicKeyMovement,
+): DeterministicKeyMovement {
+  const idx = DETERMINISTIC_MOVEMENT_ORDER.indexOf(movement);
+  if (idx < 0) return DETERMINISTIC_MOVEMENT_ORDER[0];
+  return DETERMINISTIC_MOVEMENT_ORDER[(idx + 1) % DETERMINISTIC_MOVEMENT_ORDER.length];
+}
+
 export function getMovementShortLabel(movement: KeyMovement): string {
   return KEY_MOVEMENT_OPTIONS.find((m) => m.id === movement)?.shortLabel ?? movement;
+}
+
+export function getDirectionShortLabel(direction: KeyDirection): string {
+  return KEY_DIRECTION_OPTIONS.find((d) => d.id === direction)?.label ?? direction;
 }
 
 export function getTemplateShortLabel(template: ChordCycleTemplate, quality: ChordQuality): string {
@@ -182,6 +205,7 @@ export function formatBarsPerChord(barsPerChord: number): string {
 
 export class ChordCycleRunner {
   private settings: ChordCycleSettings;
+  private currentMovement: KeyMovement = 'half-step';
   private fixedKeyUnits: string[][] = [];
   private keyCursor = 0;
   private chordIndexInUnit = 0;
@@ -196,8 +220,26 @@ export class ChordCycleRunner {
     this.reset(settings);
   }
 
+  private isAutoAdvanceActive(): boolean {
+    return this.settings.autoAdvanceMovement && this.settings.movement !== 'random';
+  }
+
+  private loadDeterministicMovement(movement: DeterministicKeyMovement): void {
+    this.currentMovement = movement;
+    this.keyCursor = 0;
+    const keySeq = buildDeterministicKeySequence(
+      this.settings.startKeyIndex,
+      movement,
+      this.settings.direction,
+    );
+    this.fixedKeyUnits = keySeq.map((k) =>
+      getChordsForKey(k, this.settings.template, this.settings.quality),
+    );
+  }
+
   public reset(settings: ChordCycleSettings): void {
     this.settings = settings;
+    this.currentMovement = settings.movement;
     this.keyCursor = 0;
     this.chordIndexInUnit = 0;
     this.fixedKeyUnits = [];
@@ -213,14 +255,7 @@ export class ChordCycleRunner {
       this.randomBag = shuffleKeys(remaining);
       this.ensureRandomBuffer();
     } else {
-      const keySeq = buildDeterministicKeySequence(
-        settings.startKeyIndex,
-        settings.movement,
-        settings.direction,
-      );
-      this.fixedKeyUnits = keySeq.map((k) =>
-        getChordsForKey(k, settings.template, settings.quality),
-      );
+      this.loadDeterministicMovement(settings.movement);
     }
   }
 
@@ -270,6 +305,18 @@ export class ChordCycleRunner {
     return this.fixedKeyUnits[(this.keyCursor + 1) % this.fixedKeyUnits.length];
   }
 
+  public getCurrentMovement(): KeyMovement {
+    return this.currentMovement;
+  }
+
+  public getNextMovement(): KeyMovement | null {
+    if (!this.isAutoAdvanceActive() || this.fixedKeyUnits.length === 0) return null;
+    if (this.keyCursor + 1 >= this.fixedKeyUnits.length) {
+      return getNextDeterministicMovement(this.currentMovement as DeterministicKeyMovement);
+    }
+    return null;
+  }
+
   /** Advances to the next chord; returns true if this moved to a new key unit. */
   public advance(): boolean {
     const currentUnit = this.getCurrentChords();
@@ -285,7 +332,16 @@ export class ChordCycleRunner {
       return true;
     }
     if (this.fixedKeyUnits.length === 0) return false;
-    this.keyCursor = (this.keyCursor + 1) % this.fixedKeyUnits.length;
+    if (this.keyCursor + 1 < this.fixedKeyUnits.length) {
+      this.keyCursor += 1;
+    } else if (this.isAutoAdvanceActive()) {
+      const nextMovement = getNextDeterministicMovement(
+        this.currentMovement as DeterministicKeyMovement,
+      );
+      this.loadDeterministicMovement(nextMovement);
+    } else {
+      this.keyCursor = 0;
+    }
     return true;
   }
 }

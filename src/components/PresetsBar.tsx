@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import type { TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
+import type { ChordCycleStatus, TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
 import { getMovementShortLabel, getTemplateShortLabel } from '../lib/chordCycle';
 import type {
   ChordCycleSettings,
@@ -17,6 +17,7 @@ interface PresetsBarProps {
   timer: TimerSettings;
   timerStatus: TimerStatus;
   chordCycle: ChordCycleSettings;
+  chordCycleStatus: ChordCycleStatus | null;
   isPlaying: boolean;
   onOpenPresets: () => void;
   onOpenTrainer: () => void;
@@ -134,7 +135,11 @@ function getTimerSummary(
   };
 }
 
-function getChordCycleSummary(chordCycle: ChordCycleSettings): {
+function getChordCycleSummary(
+  chordCycle: ChordCycleSettings,
+  status: ChordCycleStatus | null,
+  isPlaying: boolean,
+): {
   text: string;
   highlight: boolean;
 } {
@@ -142,9 +147,17 @@ function getChordCycleSummary(chordCycle: ChordCycleSettings): {
     return { text: '關閉', highlight: false };
   }
   const tpl = getTemplateShortLabel(chordCycle.template, chordCycle.quality);
+  if (isPlaying && status?.enabled) {
+    const mov = getMovementShortLabel(status.currentMovement);
+    return {
+      text: `${tpl} · ${mov}`,
+      highlight: true,
+    };
+  }
   const mov = getMovementShortLabel(chordCycle.movement);
+  const suffix = chordCycle.autoAdvanceMovement && chordCycle.movement !== 'random' ? '→' : '';
   return {
-    text: `${tpl} · ${mov}`,
+    text: `${tpl} · ${mov}${suffix}`,
     highlight: true,
   };
 }
@@ -158,6 +171,7 @@ export function PresetsBar({
   timer,
   timerStatus,
   chordCycle,
+  chordCycleStatus,
   isPlaying,
   onOpenPresets,
   onOpenTrainer,
@@ -175,7 +189,7 @@ export function PresetsBar({
   const isTrainerActive = trainer.mode !== 'off';
   const timerSummary = getTimerSummary(timer, timerStatus, isPlaying);
   const isTimerActive = timer.mode !== 'off';
-  const chordSummary = getChordCycleSummary(chordCycle);
+  const chordSummary = getChordCycleSummary(chordCycle, chordCycleStatus, isPlaying);
   const isChordActive = chordCycle.enabled;
 
   return (

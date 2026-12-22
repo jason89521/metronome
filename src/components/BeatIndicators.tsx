@@ -1,5 +1,5 @@
 import type { ChordCycleStatus, TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
-import { getPreviewChords } from '../lib/chordCycle';
+import { getDirectionShortLabel, getMovementShortLabel, getPreviewChords } from '../lib/chordCycle';
 import type { BeatAccent, ChordCycleSettings } from '../types/metronome';
 
 interface BeatIndicatorsProps {
@@ -169,6 +169,7 @@ export function BeatIndicators({
   }
 
   const previewChords = chordCycle.enabled ? getPreviewChords(chordCycle) : null;
+  const isAutoAdvance = chordCycle.autoAdvanceMovement && chordCycle.movement !== 'random';
   const activeChordDisplay = chordCycle.enabled
     ? isPlaying && chordCycleStatus?.enabled
       ? {
@@ -200,6 +201,8 @@ export function BeatIndicators({
           countIn: chordCycleStatus.countIn,
           countInBeat: chordCycleStatus.beatIndexInChord + 1,
           countInTotalBeats: chordCycleStatus.totalBeatsInChord,
+          currentMovement: chordCycleStatus.currentMovement,
+          nextMovement: chordCycleStatus.nextMovement,
         }
       : {
           currentChords: previewChords?.currentChords ?? ['C'],
@@ -210,6 +213,8 @@ export function BeatIndicators({
           countIn: false,
           countInBeat: 1,
           countInTotalBeats: Math.max(1, accents.length),
+          currentMovement: chordCycle.movement,
+          nextMovement: null,
         }
     : null;
 
@@ -217,6 +222,13 @@ export function BeatIndicators({
   const nextChordLabel = activeChordDisplay ? activeChordDisplay.nextChords.join(' | ') : '';
   const isPairedDisplay = (activeChordDisplay?.currentChords.length ?? 0) > 1;
   const isChordDimmed = Boolean(activeChordDisplay?.standby || activeChordDisplay?.countIn);
+  const currentMovementLabel = activeChordDisplay
+    ? getMovementShortLabel(activeChordDisplay.currentMovement)
+    : '';
+  const directionLabel = getDirectionShortLabel(chordCycle.direction);
+  const nextMovementLabel = activeChordDisplay?.nextMovement
+    ? getMovementShortLabel(activeChordDisplay.nextMovement)
+    : null;
 
   return (
     <section
@@ -237,11 +249,16 @@ export function BeatIndicators({
           <div className="mb-1.5 flex h-5 items-center justify-center">
             {activeChordDisplay.standby ? (
               <span className="text-[11px] font-medium tracking-[0.18em] text-primary/80 uppercase">
-                即將開始
+                {isAutoAdvance ? `即將開始 · ${currentMovementLabel}` : '即將開始'}
               </span>
             ) : activeChordDisplay.countIn ? (
               <span className="text-xs font-medium tabular-nums tracking-[0.12em] text-primary">
                 預備拍 · {activeChordDisplay.countInBeat} / {activeChordDisplay.countInTotalBeats}
+                {isAutoAdvance ? ` · ${currentMovementLabel}` : ''}
+              </span>
+            ) : isAutoAdvance ? (
+              <span className="text-xs font-medium tracking-[0.12em] text-muted-foreground">
+                {currentMovementLabel} · {directionLabel}
               </span>
             ) : null}
           </div>
@@ -309,13 +326,18 @@ export function BeatIndicators({
           </div>
 
           {/* Next chord / key preview */}
-          <div className="mt-3 flex items-baseline gap-2 sm:mt-3.5">
+          <div className="mt-3 flex items-center gap-2 sm:mt-3.5">
             <span className="text-[11px] font-medium tracking-[0.16em] text-foreground-subtle uppercase">
               NEXT
             </span>
             <span className="text-xl font-medium tracking-tight text-primary/90 sm:text-2xl">
               {nextChordLabel}
             </span>
+            {nextMovementLabel && (
+              <span className="rounded-full border border-primary/40 bg-primary/12 px-2 py-0.5 text-[11px] font-medium tracking-wide text-primary">
+                → {nextMovementLabel}
+              </span>
+            )}
           </div>
         </button>
       ) : (

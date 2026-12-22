@@ -7,6 +7,7 @@ import {
   cloneTimerSettings,
   cloneTrainerSettings,
   getTimerTotalSeconds,
+  type KeyMovement,
   MAX_BPM,
   type Subdivision,
   type TimerMode,
@@ -36,6 +37,8 @@ export interface ChordCycleStatus {
   totalBeatsInChord: number;
   standby: boolean;
   countIn: boolean;
+  currentMovement: KeyMovement;
+  nextMovement: KeyMovement | null;
 }
 
 export interface TimerStatus {
@@ -156,6 +159,8 @@ function areChordStatusesEqual(a: ChordCycleStatus | null, b: ChordCycleStatus |
     a.totalBeatsInChord === b.totalBeatsInChord &&
     a.standby === b.standby &&
     a.countIn === b.countIn &&
+    a.currentMovement === b.currentMovement &&
+    a.nextMovement === b.nextMovement &&
     areStringArraysEqual(a.currentChords, b.currentChords) &&
     areStringArraysEqual(a.nextChords, b.nextChords)
   );
@@ -495,6 +500,8 @@ export class MetronomeEngine {
       totalBeatsInChord,
       standby,
       countIn,
+      currentMovement: this.chordRunner.getCurrentMovement(),
+      nextMovement: this.chordRunner.getNextMovement(),
     };
   }
 
