@@ -151,32 +151,6 @@ function shuffleKeys(keys: number[]): number[] {
   return arr;
 }
 
-export function getPreviewChords(settings: ChordTrainerConfig): {
-  currentChords: string[];
-  nextChords: string[];
-} {
-  const startChords = getChordsForKey(settings.startKeyIndex, settings.template, settings.quality);
-
-  if (settings.movement === 'random') {
-    return {
-      currentChords: startChords,
-      nextChords: ['隨機'],
-    };
-  }
-
-  const keySeq = buildDeterministicKeySequence(
-    settings.startKeyIndex,
-    settings.movement,
-    settings.direction,
-  );
-  const currentKey = keySeq[0] ?? settings.startKeyIndex;
-  const nextKey = keySeq[1] ?? currentKey;
-  return {
-    currentChords: getChordsForKey(currentKey, settings.template, settings.quality),
-    nextChords: getChordsForKey(nextKey, settings.template, settings.quality),
-  };
-}
-
 export function getNextDeterministicMovement(
   movement: DeterministicKeyMovement,
 ): DeterministicKeyMovement {
@@ -296,25 +270,8 @@ export class ChordCycleRunner {
     return Math.min(this.chordIndexInUnit, Math.max(0, unitLen - 1));
   }
 
-  public getNextChords(): string[] {
-    if (this.settings.movement === 'random') {
-      this.ensureRandomBuffer();
-      return this.randomQueue[1] ?? this.randomQueue[0] ?? ['C'];
-    }
-    if (this.fixedKeyUnits.length === 0) return ['C'];
-    return this.fixedKeyUnits[(this.keyCursor + 1) % this.fixedKeyUnits.length];
-  }
-
   public getCurrentMovement(): KeyMovement {
     return this.currentMovement;
-  }
-
-  public getNextMovement(): KeyMovement | null {
-    if (!this.isAutoAdvanceActive() || this.fixedKeyUnits.length === 0) return null;
-    if (this.keyCursor + 1 >= this.fixedKeyUnits.length) {
-      return getNextDeterministicMovement(this.currentMovement as DeterministicKeyMovement);
-    }
-    return null;
   }
 
   /** Advances to the next chord; returns true if this moved to a new key unit. */

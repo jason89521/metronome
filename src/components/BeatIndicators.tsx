@@ -1,5 +1,5 @@
 import type { ChordCycleStatus, TimerStatus, TrainerStatus } from '../audio/MetronomeEngine';
-import { getDirectionShortLabel, getMovementShortLabel, getPreviewChords } from '../lib/chordCycle';
+import { getChordsForKey, getDirectionShortLabel, getMovementShortLabel } from '../lib/chordCycle';
 import type { BeatAccent, TrainerSettings } from '../types/metronome';
 
 interface BeatIndicatorsProps {
@@ -170,14 +170,15 @@ export function BeatIndicators({
 
   const isChordMode = trainer.mode === 'chord';
   const chordConfig = trainer.chord;
-  const previewChords = isChordMode ? getPreviewChords(chordConfig) : null;
+  const previewChords = isChordMode
+    ? getChordsForKey(chordConfig.startKeyIndex, chordConfig.template, chordConfig.quality)
+    : null;
   const isAutoAdvance = chordConfig.autoAdvanceMovement && chordConfig.movement !== 'random';
   const activeChordDisplay = isChordMode
     ? isPlaying && chordCycleStatus?.enabled
       ? {
           currentChords: chordCycleStatus.currentChords,
           activeChordIndex: chordCycleStatus.activeChordIndex,
-          nextChords: chordCycleStatus.nextChords,
           progressPercent: chordCycleStatus.countIn
             ? Math.min(
                 100,
@@ -201,32 +202,25 @@ export function BeatIndicators({
           countInBeat: chordCycleStatus.beatIndexInChord + 1,
           countInTotalBeats: chordCycleStatus.totalBeatsInChord,
           currentMovement: chordCycleStatus.currentMovement,
-          nextMovement: chordCycleStatus.nextMovement,
         }
       : {
-          currentChords: previewChords?.currentChords ?? ['C'],
+          currentChords: previewChords ?? ['C'],
           activeChordIndex: 0,
-          nextChords: previewChords?.nextChords ?? ['C'],
           progressPercent: 0,
           countIn: false,
           countInBeat: 1,
           countInTotalBeats: Math.max(1, accents.length),
           currentMovement: chordConfig.movement,
-          nextMovement: null,
         }
     : null;
 
   const currentChordLabel = activeChordDisplay ? activeChordDisplay.currentChords.join(' | ') : '';
-  const nextChordLabel = activeChordDisplay ? activeChordDisplay.nextChords.join(' | ') : '';
   const isPairedDisplay = (activeChordDisplay?.currentChords.length ?? 0) > 1;
   const isChordDimmed = Boolean(activeChordDisplay?.countIn);
   const currentMovementLabel = activeChordDisplay
     ? getMovementShortLabel(activeChordDisplay.currentMovement)
     : '';
   const directionLabel = getDirectionShortLabel(chordConfig.direction);
-  const nextMovementLabel = activeChordDisplay?.nextMovement
-    ? getMovementShortLabel(activeChordDisplay.nextMovement)
-    : null;
 
   return (
     <section
@@ -240,7 +234,7 @@ export function BeatIndicators({
           aria-label={
             activeChordDisplay.countIn
               ? `預備拍第 ${activeChordDisplay.countInBeat} 拍，共 ${activeChordDisplay.countInTotalBeats} 拍，即將進入 ${currentChordLabel}，點擊開啟轉調設定`
-              : `目前和弦 ${currentChordLabel}，下一個 ${nextChordLabel}，點擊開啟轉調設定`
+              : `目前和弦 ${currentChordLabel}，點擊開啟轉調設定`
           }
           className="group flex w-full max-w-md flex-col items-center justify-center rounded-2xl px-3 py-2 transition active:scale-[0.99]"
         >
@@ -316,21 +310,6 @@ export function BeatIndicators({
             />
             {isPairedDisplay && !activeChordDisplay.countIn && (
               <span className="absolute top-0 bottom-0 left-1/2 w-0.5 -translate-x-1/2 bg-background" />
-            )}
-          </div>
-
-          {/* Next chord / key preview */}
-          <div className="mt-3 flex items-center gap-2 sm:mt-3.5">
-            <span className="text-[11px] font-medium tracking-[0.16em] text-foreground-subtle uppercase">
-              NEXT
-            </span>
-            <span className="text-xl font-medium tracking-tight text-primary/90 sm:text-2xl">
-              {nextChordLabel}
-            </span>
-            {nextMovementLabel && (
-              <span className="rounded-full border border-primary/40 bg-primary/12 px-2 py-0.5 text-[11px] font-medium tracking-wide text-primary">
-                → {nextMovementLabel}
-              </span>
             )}
           </div>
         </button>
