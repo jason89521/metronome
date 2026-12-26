@@ -7,6 +7,7 @@ import { CollapsiblePanel } from './CollapsiblePanel';
 interface TimerSheetProps {
   open: boolean;
   timer: TimerSettings;
+  isPomodoroActive?: boolean;
   onChangeTimer: (next: TimerSettings) => void;
   onClose: () => void;
 }
@@ -109,7 +110,13 @@ function formatDurationSummary(minutes: number, seconds: number): string {
   return `${minutes} 分 ${seconds} 秒`;
 }
 
-export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetProps) {
+export function TimerSheet({
+  open,
+  timer,
+  isPomodoroActive = false,
+  onChangeTimer,
+  onClose,
+}: TimerSheetProps) {
   const setMode = (mode: TimerMode) => {
     onChangeTimer({ ...timer, mode });
   };
@@ -161,6 +168,11 @@ export function TimerSheet({ open, timer, onChangeTimer, onClose }: TimerSheetPr
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                 可設定播放指定「小節數」或「時間（分／秒）」後自動停止，並可與練習模式同時搭配使用。
               </p>
+              {isPomodoroActive && (
+                <p className="mt-2 text-xs text-primary">
+                  目前正在使用「番茄鐘」練習模式；啟用計時將自動關閉番茄鐘。
+                </p>
+              )}
             </div>
           </CollapsiblePanel>
 

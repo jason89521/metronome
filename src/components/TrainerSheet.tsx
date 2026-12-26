@@ -1,5 +1,3 @@
-import { Minus, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import {
   MAX_BPM,
   MIN_BPM,
@@ -10,6 +8,8 @@ import {
 import { BottomSheet } from './BottomSheet';
 import { ChordTrainerPanel } from './ChordTrainerPanel';
 import { CollapsiblePanel } from './CollapsiblePanel';
+import { NumberStepper } from './NumberStepper';
+import { PomodoroTrainerPanel } from './PomodoroTrainerPanel';
 
 interface TrainerSheetProps {
   open: boolean;
@@ -18,133 +18,13 @@ interface TrainerSheetProps {
   onClose: () => void;
 }
 
-const MODE_OPTIONS: { id: TrainerMode; label: string }[] = [
-  { id: 'off', label: '關閉' },
-  { id: 'tempo', label: '自動加速' },
-  { id: 'mute', label: '間隔靜音' },
-  { id: 'chord', label: '轉調' },
+const MODE_OPTIONS: { id: TrainerMode; label: string; colSpanClass: string }[] = [
+  { id: 'off', label: '關閉', colSpanClass: 'col-span-2' },
+  { id: 'tempo', label: '自動加速', colSpanClass: 'col-span-2' },
+  { id: 'mute', label: '間隔靜音', colSpanClass: 'col-span-2' },
+  { id: 'chord', label: '轉調', colSpanClass: 'col-span-3' },
+  { id: 'pomodoro', label: '番茄鐘', colSpanClass: 'col-span-3' },
 ];
-
-interface NumberStepperProps {
-  label: string;
-  hint?: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  unitSuffix?: string;
-  unitToggle?: {
-    unit: TimeUnit;
-    onChange: (unit: TimeUnit) => void;
-  };
-  onChange: (value: number) => void;
-}
-
-function NumberStepper({
-  label,
-  hint,
-  value,
-  min,
-  max,
-  step = 1,
-  unitSuffix,
-  unitToggle,
-  onChange,
-}: NumberStepperProps) {
-  const [inputVal, setInputVal] = useState(String(value));
-
-  useEffect(() => {
-    setInputVal(String(value));
-  }, [value]);
-
-  const commit = () => {
-    const parsed = Number.parseInt(inputVal, 10);
-    if (Number.isFinite(parsed)) {
-      const clamped = Math.min(max, Math.max(min, parsed));
-      onChange(clamped);
-      setInputVal(String(clamped));
-    } else {
-      setInputVal(String(value));
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-border-subtle bg-card px-3.5 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-foreground">{label}</span>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={value <= min}
-            onClick={() => onChange(Math.max(min, value - step))}
-            aria-label={`減少${label}`}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-
-          <input
-            type="number"
-            inputMode="numeric"
-            min={min}
-            max={max}
-            value={inputVal}
-            aria-label={label}
-            onChange={(e) => {
-              setInputVal(e.target.value);
-              const parsed = Number.parseInt(e.target.value, 10);
-              if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
-                onChange(parsed);
-              }
-            }}
-            onBlur={commit}
-            className="h-8 w-14 rounded-lg border border-border bg-background text-center text-sm font-medium tabular-nums text-primary outline-none focus:border-primary"
-          />
-
-          <button
-            type="button"
-            disabled={value >= max}
-            onClick={() => onChange(Math.min(max, value + step))}
-            aria-label={`增加${label}`}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-foreground-secondary transition hover:border-border-strong active:scale-90 disabled:opacity-30"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-
-          {unitToggle ? (
-            <fieldset
-              aria-label={`${label}單位`}
-              className="ml-1 flex overflow-hidden rounded-lg border border-border bg-background"
-            >
-              {(['sec', 'min'] as TimeUnit[]).map((u) => {
-                const active = unitToggle.unit === u;
-                return (
-                  <button
-                    key={u}
-                    type="button"
-                    onClick={() => unitToggle.onChange(u)}
-                    className={`px-2.5 py-1 text-xs font-medium transition ${
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:text-white'
-                    }`}
-                  >
-                    {u === 'sec' ? '秒' : '分'}
-                  </button>
-                );
-              })}
-            </fieldset>
-          ) : unitSuffix ? (
-            <span className="ml-1 min-w-[2.25rem] text-xs text-muted-foreground">{unitSuffix}</span>
-          ) : null}
-        </div>
-      </div>
-
-      {hint && <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
 
 function formatDurationLabel(duration: number, unit: TimeUnit): string {
   return `${duration} ${unit === 'min' ? '分鐘' : '秒'}`;
@@ -176,14 +56,21 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
     });
   };
 
+  const updatePomodoro = (patch: Partial<TrainerSettings['pomodoro']>) => {
+    onChangeTrainer({
+      ...trainer,
+      pomodoro: { ...trainer.pomodoro, ...patch },
+    });
+  };
+
   return (
     <BottomSheet open={open} title="練習模式" onClose={onClose}>
       <div className="flex flex-col gap-4">
-        {/* 4-way mutually exclusive mode selector */}
+        {/* 5-way mutually exclusive mode selector (2 balanced rows on mobile) */}
         <div
           role="tablist"
           aria-label="練習模式選擇"
-          className="grid grid-cols-4 gap-1 rounded-xl border border-border-subtle bg-background p-1"
+          className="grid grid-cols-6 gap-1 rounded-xl border border-border-subtle bg-background p-1"
         >
           {MODE_OPTIONS.map((option) => {
             const active = trainer.mode === option.id;
@@ -194,7 +81,7 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
                 role="tab"
                 aria-selected={active}
                 onClick={() => setMode(option.id)}
-                className={`rounded-lg py-2 text-xs font-medium tracking-wide transition active:scale-[0.98] sm:text-sm ${
+                className={`${option.colSpanClass} rounded-lg py-2 text-xs font-medium tracking-wide transition active:scale-[0.98] sm:text-sm ${
                   active
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-foreground-secondary hover:text-white'
@@ -211,8 +98,8 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
             <div className="rounded-xl border border-dashed border-border-subtle bg-background/70 px-4 py-6 text-center">
               <p className="text-sm text-foreground-secondary">目前未啟用練習模式</p>
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                可於上方選擇「自動加速」漸進提速、「間隔靜音」訓練內在節奏感，或「轉調」練習 12
-                調和弦循環。
+                可於上方選擇「自動加速」漸進提速、「間隔靜音」訓練內在節奏感、「轉調」練習 12
+                調和弦循環，或「番茄鐘」分段輪流練習不同項目。
               </p>
             </div>
           </CollapsiblePanel>
@@ -370,6 +257,10 @@ export function TrainerSheet({ open, trainer, onChangeTrainer, onClose }: Traine
 
           <CollapsiblePanel open={trainer.mode === 'chord'}>
             <ChordTrainerPanel chord={trainer.chord} onChangeChord={updateChord} />
+          </CollapsiblePanel>
+
+          <CollapsiblePanel open={trainer.mode === 'pomodoro'}>
+            <PomodoroTrainerPanel pomodoro={trainer.pomodoro} onChangePomodoro={updatePomodoro} />
           </CollapsiblePanel>
         </div>
       </div>

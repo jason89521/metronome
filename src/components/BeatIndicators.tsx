@@ -108,6 +108,31 @@ function getTrainerBanner(
           : `靜音小節 · 第 ${status.currentBar ?? 1} / ${status.totalBars ?? 1} 小節`,
         accent: true,
       };
+    case 'pomodoro-practice': {
+      const segNum = (status.segmentIndex ?? 0) + 1;
+      const totalSeg = status.totalSegments ?? 1;
+      const label = status.segmentLabel ?? `第 ${segNum} 段`;
+      const roundPrefix =
+        status.totalRounds === undefined
+          ? `R${status.roundIndex ?? 1} · `
+          : status.totalRounds > 1
+            ? `R${status.roundIndex ?? 1}/${status.totalRounds} · `
+            : '';
+      return {
+        text: `${roundPrefix}${segNum}/${totalSeg} · ${label} · 剩 ${formatCountdownCompact(status.remainingSeconds)}`,
+        accent: false,
+      };
+    }
+    case 'pomodoro-rest':
+      return {
+        text: `休息中 · 下一段：${status.segmentLabel ?? ''} · 剩 ${formatCountdownText(status.remainingSeconds)}`,
+        accent: true,
+      };
+    case 'pomodoro-countin':
+      return {
+        text: `預備拍 · ${status.segmentLabel ?? ''}`,
+        accent: true,
+      };
     default:
       return null;
   }
@@ -128,7 +153,10 @@ export function BeatIndicators({
 }: BeatIndicatorsProps) {
   const count = accents.length;
   const isLightsOut =
-    isPlaying && (trainerStatus.phase === 'mute-silent' || trainerStatus.phase === 'tempo-rest');
+    isPlaying &&
+    (trainerStatus.phase === 'mute-silent' ||
+      trainerStatus.phase === 'tempo-rest' ||
+      trainerStatus.phase === 'pomodoro-rest');
 
   // Responsive dot sizing & wrapping for 1..12 beats on mobile screens
   const sizeClass =

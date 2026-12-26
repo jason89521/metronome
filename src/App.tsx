@@ -259,17 +259,38 @@ export default function App() {
   const handleTrainerChange = useCallback(
     (trainer: TrainerSettings) => {
       clearTrainerCompleted();
-      setSettings((prev) => ({ ...prev, trainer }));
+      if (trainer.mode === 'pomodoro') {
+        clearTimerCompleted();
+      }
+      setSettings((prev) => ({
+        ...prev,
+        trainer,
+        timer:
+          trainer.mode === 'pomodoro' && prev.timer.mode !== 'off'
+            ? { ...prev.timer, mode: 'off' }
+            : prev.timer,
+      }));
     },
-    [clearTrainerCompleted, setSettings],
+    [clearTimerCompleted, clearTrainerCompleted, setSettings],
   );
 
   const handleTimerChange = useCallback(
     (timer: TimerSettings) => {
       clearTimerCompleted();
-      setSettings((prev) => ({ ...prev, timer }));
+      const shouldClosePomodoro = timer.mode !== 'off' && settings.trainer.mode === 'pomodoro';
+      if (shouldClosePomodoro) {
+        clearTrainerCompleted();
+      }
+      setSettings((prev) => ({
+        ...prev,
+        timer,
+        trainer:
+          timer.mode !== 'off' && prev.trainer.mode === 'pomodoro'
+            ? { ...prev.trainer, mode: 'off' }
+            : prev.trainer,
+      }));
     },
-    [clearTimerCompleted, setSettings],
+    [clearTimerCompleted, clearTrainerCompleted, setSettings, settings.trainer.mode],
   );
 
   const handleSelectPreset = useCallback(
@@ -405,6 +426,7 @@ export default function App() {
       <TimerSheet
         open={activeSheet === 'timer'}
         timer={settings.timer}
+        isPomodoroActive={settings.trainer.mode === 'pomodoro'}
         onChangeTimer={handleTimerChange}
         onClose={() => setActiveSheet('none')}
       />

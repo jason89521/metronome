@@ -4,7 +4,7 @@ export type Subdivision = 1 | 2 | 3 | 4;
 
 export type BeatUnit = 2 | 4 | 8;
 
-export type TrainerMode = 'off' | 'tempo' | 'mute' | 'chord';
+export type TrainerMode = 'off' | 'tempo' | 'mute' | 'chord' | 'pomodoro';
 
 export type TimerMode = 'off' | 'bars' | 'time';
 
@@ -52,11 +52,22 @@ export interface MuteTrainerConfig {
   muteBars: number; // 1..64
 }
 
+export interface PomodoroTrainerConfig {
+  practiceDuration: number; // 1..999
+  practiceUnit: TimeUnit;
+  restDuration: number; // 0..999 (0 = seamless switch without rest/count-in)
+  restUnit: TimeUnit;
+  rounds: number; // 1..99
+  infinite: boolean; // true = loop label list indefinitely
+  labels: string[]; // 1..20 items, empty string allowed
+}
+
 export interface TrainerSettings {
   mode: TrainerMode;
   tempo: TempoTrainerConfig;
   mute: MuteTrainerConfig;
   chord: ChordTrainerConfig;
+  pomodoro: PomodoroTrainerConfig;
 }
 
 export interface MetronomeSettings {
@@ -81,11 +92,15 @@ export interface MetronomePreset {
 
 export const MIN_BPM = 20;
 export const MAX_BPM = 300;
+export const POMODORO_MIN_ITEMS = 1;
+export const POMODORO_MAX_ITEMS = 20;
+export const POMODORO_MAX_ROUNDS = 99;
+export const POMODORO_LABEL_MAX_LENGTH = 40;
 
 export const VALID_UNITS: BeatUnit[] = [2, 4, 8];
 export const VALID_SUBS: Subdivision[] = [1, 2, 3, 4];
 export const VALID_ACCENTS: BeatAccent[] = ['accent', 'normal', 'mute'];
-export const VALID_TRAINER_MODES: TrainerMode[] = ['off', 'tempo', 'mute', 'chord'];
+export const VALID_TRAINER_MODES: TrainerMode[] = ['off', 'tempo', 'mute', 'chord', 'pomodoro'];
 export const VALID_TIMER_MODES: TimerMode[] = ['off', 'bars', 'time'];
 export const VALID_TIME_UNITS: TimeUnit[] = ['sec', 'min'];
 export const VALID_CHORD_TEMPLATES: ChordCycleTemplate[] = ['ii-V', 'single'];
@@ -119,6 +134,16 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   seconds: 0,
 };
 
+export const DEFAULT_POMODORO_TRAINER_CONFIG: PomodoroTrainerConfig = {
+  practiceDuration: 2,
+  practiceUnit: 'min',
+  restDuration: 15,
+  restUnit: 'sec',
+  rounds: 1,
+  infinite: false,
+  labels: ['', ''],
+};
+
 export const DEFAULT_TRAINER_SETTINGS: TrainerSettings = {
   mode: 'off',
   tempo: {
@@ -135,6 +160,7 @@ export const DEFAULT_TRAINER_SETTINGS: TrainerSettings = {
     muteBars: 1,
   },
   chord: DEFAULT_CHORD_TRAINER_CONFIG,
+  pomodoro: DEFAULT_POMODORO_TRAINER_CONFIG,
 };
 
 export const DEFAULT_SETTINGS: MetronomeSettings = {
@@ -246,12 +272,104 @@ export function areChordTrainerConfigsEqual(a: ChordTrainerConfig, b: ChordTrain
   );
 }
 
+export function getPomodoroSegmentLabel(labels: readonly string[], index: number): string {
+  const raw = labels[index]?.trim();
+  return raw ? raw : `第 ${index + 1} 段`;
+}
+
+export function clonePomodoroTrainerConfig(pomodoro: PomodoroTrainerConfig): PomodoroTrainerConfig {
+  return {
+    practiceDuration: pomodoro.practiceDuration,
+    practiceUnit: pomodoro.practiceUnit,
+    restDuration: pomodoro.restDuration,
+    restUnit: pomodoro.restUnit,
+    rounds: pomodoro.rounds,
+    infinite: pomodoro.infinite,
+    labels: [...pomodoro.labels],
+  };
+}
+
+export function sanitizePomodoroTrainerConfig(
+  raw: Partial<PomodoroTrainerConfig> | null | undefined,
+): PomodoroTrainerConfig {
+  const practiceDuration =
+    typeof raw?.practiceDuration === 'number' && Number.isFinite(raw.practiceDuration)
+      ? Math.min(999, Math.max(1, Math.round(raw.practiceDuration)))
+      : DEFAULT_POMODORO_TRAINER_CONFIG.practiceDuration;
+
+  const practiceUnit = VALID_TIME_UNITS.includes(raw?.practiceUnit as TimeUnit)
+    ? (raw?.practiceUnit as TimeUnit)
+    : DEFAULT_POMODORO_TRAINER_CONFIG.practiceUnit;
+
+  const restDuration =
+    typeof raw?.restDuration === 'number' && Number.isFinite(raw.restDuration)
+      ? Math.min(999, Math.max(0, Math.round(raw.restDuration)))
+      : DEFAULT_POMODORO_TRAINER_CONFIG.restDuration;
+
+  const restUnit = VALID_TIME_UNITS.includes(raw?.restUnit as TimeUnit)
+    ? (raw?.restUnit as TimeUnit)
+    : DEFAULT_POMODORO_TRAINER_CONFIG.restUnit;
+
+  const rounds =
+    typeof raw?.rounds === 'number' && Number.isFinite(raw.rounds)
+      ? Math.min(POMODORO_MAX_ROUNDS, Math.max(1, Math.round(raw.rounds)))
+      : DEFAULT_POMODORO_TRAINER_CONFIG.rounds;
+
+  const infinite =
+    typeof raw?.infinite === 'boolean' ? raw.infinite : DEFAULT_POMODORO_TRAINER_CONFIG.infinite;
+
+  let labels: string[];
+  if (Array.isArray(raw?.labels)) {
+    labels = raw.labels
+      .filter((item): item is string => typeof item === 'string')
+      .slice(0, POMODORO_MAX_ITEMS)
+      .map((item) => item.slice(0, POMODORO_LABEL_MAX_LENGTH));
+    if (labels.length < POMODORO_MIN_ITEMS) {
+      labels = [''];
+    }
+  } else {
+    labels = [...DEFAULT_POMODORO_TRAINER_CONFIG.labels];
+  }
+
+  return {
+    practiceDuration,
+    practiceUnit,
+    restDuration,
+    restUnit,
+    rounds,
+    infinite,
+    labels,
+  };
+}
+
+export function arePomodoroTrainerConfigsEqual(
+  a: PomodoroTrainerConfig,
+  b: PomodoroTrainerConfig,
+): boolean {
+  if (
+    a.practiceDuration !== b.practiceDuration ||
+    a.practiceUnit !== b.practiceUnit ||
+    a.restDuration !== b.restDuration ||
+    a.restUnit !== b.restUnit ||
+    a.rounds !== b.rounds ||
+    a.infinite !== b.infinite ||
+    a.labels.length !== b.labels.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.labels.length; i++) {
+    if (a.labels[i] !== b.labels[i]) return false;
+  }
+  return true;
+}
+
 export function cloneTrainerSettings(trainer: TrainerSettings): TrainerSettings {
   return {
     mode: trainer.mode,
     tempo: { ...trainer.tempo },
     mute: { ...trainer.mute },
     chord: cloneChordTrainerConfig(trainer.chord),
+    pomodoro: clonePomodoroTrainerConfig(trainer.pomodoro),
   };
 }
 
@@ -308,6 +426,7 @@ export function sanitizeTrainerSettings(
       : DEFAULT_TRAINER_SETTINGS.mute.muteBars;
 
   const chord = sanitizeChordTrainerConfig(raw?.chord);
+  const pomodoro = sanitizePomodoroTrainerConfig(raw?.pomodoro);
 
   return {
     mode,
@@ -325,6 +444,7 @@ export function sanitizeTrainerSettings(
       muteBars,
     },
     chord,
+    pomodoro,
   };
 }
 
@@ -340,7 +460,8 @@ export function areTrainerSettingsEqual(a: TrainerSettings, b: TrainerSettings):
     a.tempo.stopAtTarget === b.tempo.stopAtTarget &&
     a.mute.playBars === b.mute.playBars &&
     a.mute.muteBars === b.mute.muteBars &&
-    areChordTrainerConfigsEqual(a.chord, b.chord)
+    areChordTrainerConfigsEqual(a.chord, b.chord) &&
+    arePomodoroTrainerConfigsEqual(a.pomodoro, b.pomodoro)
   );
 }
 
@@ -486,6 +607,10 @@ export function sanitizePresetSettings(
   }
 
   const timer = sanitizeTimerSettings(raw?.timer);
+  // Pomodoro trainer is mutually exclusive with Timer
+  if (trainer.mode === 'pomodoro' && timer.mode !== 'off') {
+    timer.mode = 'off';
+  }
 
   return {
     bpm,

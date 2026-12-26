@@ -4,6 +4,7 @@ import {
   type BeatAccent,
   cloneTimerSettings,
   cloneTrainerSettings,
+  getPomodoroSegmentLabel,
   getTimerTotalSeconds,
   type KeyMovement,
   MAX_BPM,
@@ -50,7 +51,10 @@ export type TrainerPhase =
   | 'tempo-countin'
   | 'tempo-done'
   | 'mute-play'
-  | 'mute-silent';
+  | 'mute-silent'
+  | 'pomodoro-practice'
+  | 'pomodoro-rest'
+  | 'pomodoro-countin';
 
 export interface TrainerStatus {
   phase: TrainerPhase;
@@ -59,6 +63,11 @@ export interface TrainerStatus {
   targetBpm?: number;
   currentBar?: number;
   totalBars?: number;
+  segmentIndex?: number;
+  totalSegments?: number;
+  roundIndex?: number;
+  totalRounds?: number;
+  segmentLabel?: string;
 }
 
 export interface BeatTickEvent {
@@ -87,6 +96,11 @@ interface ScheduledVisualEvent {
   targetBpm?: number;
   currentBar?: number;
   totalBars?: number;
+  segmentIndex?: number;
+  totalSegments?: number;
+  roundIndex?: number;
+  totalRounds?: number;
+  segmentLabel?: string;
   timerMode: TimerMode;
   timerEndTime?: number;
   timerCurrentBar?: number;
@@ -101,6 +115,11 @@ interface ActiveUiPhase {
   targetBpm?: number;
   currentBar?: number;
   totalBars?: number;
+  segmentIndex?: number;
+  totalSegments?: number;
+  roundIndex?: number;
+  totalRounds?: number;
+  segmentLabel?: string;
 }
 
 interface ActiveUiTimer {
@@ -121,7 +140,12 @@ function areStatusesEqual(a: TrainerStatus | null, b: TrainerStatus): boolean {
     a.nextBpm === b.nextBpm &&
     a.targetBpm === b.targetBpm &&
     a.currentBar === b.currentBar &&
-    a.totalBars === b.totalBars
+    a.totalBars === b.totalBars &&
+    a.segmentIndex === b.segmentIndex &&
+    a.totalSegments === b.totalSegments &&
+    a.roundIndex === b.roundIndex &&
+    a.totalRounds === b.totalRounds &&
+    a.segmentLabel === b.segmentLabel
   );
 }
 
@@ -183,6 +207,15 @@ export class MetronomeEngine {
   // Mute trainer runtime state
   private mutePhase: 'play' | 'silent' = 'play';
   private muteBarIndex = 0;
+
+  // Pomodoro trainer runtime state
+  private pomodoroPhase: 'practice' | 'rest' | 'countin' = 'practice';
+  private pomodoroPhaseStartTime = 0;
+  private pomodoroPhaseEndTime = 0;
+  private pomodoroSegmentIndex = 0;
+  private pomodoroRoundIndex = 1;
+  private pomodoroNextSegmentIndex = 0;
+  private pomodoroNextRoundIndex = 1;
 
   // Timer runtime state
   private timerBarsCompleted = 0;
@@ -390,6 +423,78 @@ export class MetronomeEngine {
         this.mutePhase = 'play';
         this.muteBarIndex = 0;
       }
+    } else if (next.trainer.mode === 'pomodoro') {
+      const pomo = next.trainer.pomodoro;
+      const totalSegments = Math.max(1, pomo.labels.length);
+      this.pomodoroSegmentIndex = Math.min(this.pomodoroSegmentIndex, totalSegments - 1);
+      this.pomodoroNextSegmentIndex = Math.min(this.pomodoroNextSegmentIndex, totalSegments - 1);
+      if (!pomo.infinite && this.pomodoroRoundIndex > pomo.rounds) {
+        this.pomodoroRoundIndex = pomo.rounds;
+      }
+      if (!pomo.infinite && this.pomodoroNextRoundIndex > pomo.rounds) {
+        this.pomodoroNextRoundIndex = pomo.rounds;
+      }
+
+      if (this.pomodoroPhase === 'practice') {
+        this.pomodoroPhaseEndTime = this.pomodoroPhaseStartTime + this.getPomodoroPracticeSeconds();
+        if (
+          this.trainerStopAtTime !== null &&
+          (this.computeNextPomodoroStep() !== null ||
+            this.pomodoroPhaseEndTime > this.trainerStopAtTime + 0.001)
+        ) {
+          this.trainerStopAtTime = null;
+        }
+        const label = getPomodoroSegmentLabel(pomo.labels, this.pomodoroSegmentIndex);
+        const totalRounds = pomo.infinite ? undefined : pomo.rounds;
+        for (const ev of this.visualQueue) {
+          if (ev.trainerPhase === 'pomodoro-practice') {
+            ev.phaseEndTime = this.pomodoroPhaseEndTime;
+            ev.segmentIndex = this.pomodoroSegmentIndex;
+            ev.totalSegments = totalSegments;
+            ev.roundIndex = this.pomodoroRoundIndex;
+            ev.totalRounds = totalRounds;
+            ev.segmentLabel = label;
+          }
+        }
+        this.uiPhase = this.buildPomodoroUiPhase();
+        this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
+      } else if (this.pomodoroPhase === 'rest') {
+        const restSec = this.getPomodoroRestSeconds();
+        if (restSec <= 0) {
+          // Rest removed while resting: jump straight to next practice segment without stopping
+          this.pomodoroPhase = 'practice';
+          this.pomodoroSegmentIndex = this.pomodoroNextSegmentIndex;
+          this.pomodoroRoundIndex = this.pomodoroNextRoundIndex;
+          this.nextNoteTime = now + 0.04;
+          this.currentBeat = 0;
+          this.currentSubBeat = 0;
+          this.visualQueue = [];
+          this.pomodoroPhaseStartTime = this.nextNoteTime;
+          this.pomodoroPhaseEndTime = this.nextNoteTime + this.getPomodoroPracticeSeconds();
+        } else {
+          const oneBarSec = (60.0 / this.config.bpm) * this.config.beatsPerBar;
+          const newRestEnd = this.pomodoroPhaseStartTime + Math.max(restSec, oneBarSec);
+          const newCountInStart = Math.max(now + 0.04, newRestEnd - oneBarSec);
+          this.nextNoteTime = newCountInStart;
+          this.pomodoroPhaseEndTime = newCountInStart + oneBarSec;
+        }
+        this.uiPhase = this.buildPomodoroUiPhase();
+        this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
+      } else if (this.pomodoroPhase === 'countin') {
+        const label = getPomodoroSegmentLabel(pomo.labels, this.pomodoroSegmentIndex);
+        const totalRounds = pomo.infinite ? undefined : pomo.rounds;
+        for (const ev of this.visualQueue) {
+          if (ev.trainerPhase === 'pomodoro-countin') {
+            ev.segmentIndex = this.pomodoroSegmentIndex;
+            ev.totalSegments = totalSegments;
+            ev.roundIndex = this.pomodoroRoundIndex;
+            ev.totalRounds = totalRounds;
+            ev.segmentLabel = label;
+          }
+        }
+        this.uiPhase = this.buildPomodoroUiPhase();
+        this.emitTrainerStatus(this.buildStatusFromUiPhase(now));
+      }
     }
   }
 
@@ -401,6 +506,75 @@ export class MetronomeEngine {
   private getRestSeconds(): number {
     const { restDuration, restUnit } = this.config.trainer.tempo;
     return restDuration * (restUnit === 'min' ? 60 : 1);
+  }
+
+  private getPomodoroPracticeSeconds(): number {
+    const { practiceDuration, practiceUnit } = this.config.trainer.pomodoro;
+    return practiceDuration * (practiceUnit === 'min' ? 60 : 1);
+  }
+
+  private getPomodoroRestSeconds(): number {
+    const { restDuration, restUnit } = this.config.trainer.pomodoro;
+    return restDuration * (restUnit === 'min' ? 60 : 1);
+  }
+
+  private computeNextPomodoroStep(): { segmentIndex: number; roundIndex: number } | null {
+    const pomo = this.config.trainer.pomodoro;
+    const totalSegments = Math.max(1, pomo.labels.length);
+    if (this.pomodoroSegmentIndex + 1 < totalSegments) {
+      return {
+        segmentIndex: this.pomodoroSegmentIndex + 1,
+        roundIndex: this.pomodoroRoundIndex,
+      };
+    }
+    if (pomo.infinite || this.pomodoroRoundIndex < pomo.rounds) {
+      return {
+        segmentIndex: 0,
+        roundIndex: this.pomodoroRoundIndex + 1,
+      };
+    }
+    return null;
+  }
+
+  private buildPomodoroUiPhase(): ActiveUiPhase {
+    const pomo = this.config.trainer.pomodoro;
+    const totalSegments = Math.max(1, pomo.labels.length);
+    const totalRounds = pomo.infinite ? undefined : pomo.rounds;
+
+    if (this.pomodoroPhase === 'rest') {
+      const idx = Math.min(this.pomodoroNextSegmentIndex, totalSegments - 1);
+      return {
+        phase: 'pomodoro-rest',
+        phaseEndTime: this.pomodoroPhaseEndTime,
+        segmentIndex: idx,
+        totalSegments,
+        roundIndex: this.pomodoroNextRoundIndex,
+        totalRounds,
+        segmentLabel: getPomodoroSegmentLabel(pomo.labels, idx),
+      };
+    }
+
+    const idx = Math.min(this.pomodoroSegmentIndex, totalSegments - 1);
+    if (this.pomodoroPhase === 'countin') {
+      return {
+        phase: 'pomodoro-countin',
+        segmentIndex: idx,
+        totalSegments,
+        roundIndex: this.pomodoroRoundIndex,
+        totalRounds,
+        segmentLabel: getPomodoroSegmentLabel(pomo.labels, idx),
+      };
+    }
+
+    return {
+      phase: 'pomodoro-practice',
+      phaseEndTime: this.pomodoroPhaseEndTime,
+      segmentIndex: idx,
+      totalSegments,
+      roundIndex: this.pomodoroRoundIndex,
+      totalRounds,
+      segmentLabel: getPomodoroSegmentLabel(pomo.labels, idx),
+    };
   }
 
   private isAtTargetBpm(): boolean {
@@ -459,6 +633,15 @@ export class MetronomeEngine {
         currentBar: 1,
         totalBars: this.config.trainer.mute.playBars,
       };
+    } else if (this.config.trainer.mode === 'pomodoro') {
+      this.pomodoroPhase = 'practice';
+      this.pomodoroSegmentIndex = 0;
+      this.pomodoroRoundIndex = 1;
+      this.pomodoroNextSegmentIndex = 0;
+      this.pomodoroNextRoundIndex = 1;
+      this.pomodoroPhaseStartTime = startTime;
+      this.pomodoroPhaseEndTime = startTime + this.getPomodoroPracticeSeconds();
+      this.uiPhase = this.buildPomodoroUiPhase();
     } else {
       this.uiPhase = { phase: 'off' };
     }
@@ -639,6 +822,13 @@ export class MetronomeEngine {
         this.currentBeat = 0;
         this.currentSubBeat = 0;
         this.pendingBpmChange = this.tempoPendingNextBpm;
+      } else if (this.config.trainer.mode === 'pomodoro' && this.pomodoroPhase === 'rest') {
+        // Silent rest window finished; begin 1-bar count-in for the next Pomodoro segment
+        this.pomodoroPhase = 'countin';
+        this.pomodoroSegmentIndex = this.pomodoroNextSegmentIndex;
+        this.pomodoroRoundIndex = this.pomodoroNextRoundIndex;
+        this.currentBeat = 0;
+        this.currentSubBeat = 0;
       }
 
       this.scheduleNote(this.currentBeat, this.currentSubBeat, this.nextNoteTime);
@@ -809,6 +999,73 @@ export class MetronomeEngine {
           chordStatus: null,
         });
       }
+      return;
+    }
+
+    if (mode === 'pomodoro') {
+      if (this.pomodoroPhase === 'countin') {
+        this.pomodoroPhase = 'practice';
+        this.pomodoroPhaseStartTime = this.nextNoteTime;
+        this.pomodoroPhaseEndTime = this.nextNoteTime + this.getPomodoroPracticeSeconds();
+        return;
+      }
+
+      if (
+        this.pomodoroPhase === 'practice' &&
+        this.nextNoteTime >= this.pomodoroPhaseEndTime - 0.001
+      ) {
+        const nextStep = this.computeNextPomodoroStep();
+        if (!nextStep) {
+          this.trainerStopAtTime = this.nextNoteTime;
+          return;
+        }
+
+        const restSec = this.getPomodoroRestSeconds();
+        if (restSec <= 0) {
+          this.pomodoroSegmentIndex = nextStep.segmentIndex;
+          this.pomodoroRoundIndex = nextStep.roundIndex;
+          this.pomodoroPhase = 'practice';
+          this.pomodoroPhaseStartTime = this.nextNoteTime;
+          this.pomodoroPhaseEndTime = this.nextNoteTime + this.getPomodoroPracticeSeconds();
+          return;
+        }
+
+        const oneBarSec = (60.0 / this.config.bpm) * this.config.beatsPerBar;
+        const silentRestSec = Math.max(0, restSec - oneBarSec);
+
+        if (silentRestSec <= 0.001) {
+          this.pomodoroSegmentIndex = nextStep.segmentIndex;
+          this.pomodoroRoundIndex = nextStep.roundIndex;
+          this.pomodoroPhase = 'countin';
+          return;
+        }
+
+        const restStartTime = this.nextNoteTime;
+        const countInStartTime = restStartTime + silentRestSec;
+        this.pomodoroPhaseStartTime = restStartTime;
+        this.pomodoroPhaseEndTime = countInStartTime + oneBarSec;
+        this.pomodoroNextSegmentIndex = nextStep.segmentIndex;
+        this.pomodoroNextRoundIndex = nextStep.roundIndex;
+        this.pomodoroPhase = 'rest';
+        this.nextNoteTime = countInStartTime;
+
+        const pomo = this.config.trainer.pomodoro;
+        const totalSegments = Math.max(1, pomo.labels.length);
+        this.visualQueue.push({
+          time: restStartTime,
+          beatIndex: null,
+          subBeatIndex: 0,
+          trainerPhase: 'pomodoro-rest',
+          phaseEndTime: this.pomodoroPhaseEndTime,
+          segmentIndex: nextStep.segmentIndex,
+          totalSegments,
+          roundIndex: nextStep.roundIndex,
+          totalRounds: pomo.infinite ? undefined : pomo.rounds,
+          segmentLabel: getPomodoroSegmentLabel(pomo.labels, nextStep.segmentIndex),
+          timerMode: this.config.timer.mode,
+          chordStatus: null,
+        });
+      }
     }
   }
 
@@ -854,6 +1111,18 @@ export class MetronomeEngine {
         this.mutePhase === 'play'
           ? this.config.trainer.mute.playBars
           : this.config.trainer.mute.muteBars;
+    } else if (mode === 'pomodoro') {
+      const pomo = this.config.trainer.pomodoro;
+      const totalSegments = Math.max(1, pomo.labels.length);
+      const idx = Math.min(this.pomodoroSegmentIndex, totalSegments - 1);
+      visualEvent.segmentIndex = idx;
+      visualEvent.totalSegments = totalSegments;
+      visualEvent.roundIndex = this.pomodoroRoundIndex;
+      visualEvent.totalRounds = pomo.infinite ? undefined : pomo.rounds;
+      visualEvent.segmentLabel = getPomodoroSegmentLabel(pomo.labels, idx);
+      if (this.pomodoroPhase === 'practice') {
+        visualEvent.phaseEndTime = this.pomodoroPhaseEndTime;
+      }
     }
 
     this.visualQueue.push(visualEvent);
@@ -889,6 +1158,11 @@ export class MetronomeEngine {
     if (mode === 'mute') {
       return this.mutePhase === 'play' ? 'mute-play' : 'mute-silent';
     }
+    if (mode === 'pomodoro') {
+      if (this.pomodoroPhase === 'rest') return 'pomodoro-rest';
+      if (this.pomodoroPhase === 'countin') return 'pomodoro-countin';
+      return 'pomodoro-practice';
+    }
     return 'off';
   }
 
@@ -899,12 +1173,19 @@ export class MetronomeEngine {
       targetBpm: this.uiPhase.targetBpm,
       currentBar: this.uiPhase.currentBar,
       totalBars: this.uiPhase.totalBars,
+      segmentIndex: this.uiPhase.segmentIndex,
+      totalSegments: this.uiPhase.totalSegments,
+      roundIndex: this.uiPhase.roundIndex,
+      totalRounds: this.uiPhase.totalRounds,
+      segmentLabel: this.uiPhase.segmentLabel,
     };
 
     if (
       (this.uiPhase.phase === 'tempo-practice' ||
         this.uiPhase.phase === 'tempo-final' ||
-        this.uiPhase.phase === 'tempo-rest') &&
+        this.uiPhase.phase === 'tempo-rest' ||
+        this.uiPhase.phase === 'pomodoro-practice' ||
+        this.uiPhase.phase === 'pomodoro-rest') &&
       this.uiPhase.phaseEndTime !== undefined
     ) {
       status.remainingSeconds = Math.max(0, Math.ceil(this.uiPhase.phaseEndTime - now));
@@ -981,6 +1262,11 @@ export class MetronomeEngine {
         targetBpm: latest.targetBpm,
         currentBar: latest.currentBar,
         totalBars: latest.totalBars,
+        segmentIndex: latest.segmentIndex,
+        totalSegments: latest.totalSegments,
+        roundIndex: latest.roundIndex,
+        totalRounds: latest.totalRounds,
+        segmentLabel: latest.segmentLabel,
       };
       if (this.config.timer.mode === 'bars') {
         this.uiTimer = {

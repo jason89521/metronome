@@ -91,6 +91,21 @@ function getTrainerSummary(
           text: `靜音 ${status.currentBar ?? 1}/${status.totalBars ?? trainer.mute.muteBars}`,
           highlight: true,
         };
+      case 'pomodoro-practice':
+        return {
+          text: `${status.segmentLabel ?? '第 1 段'} · ${formatCountdown(status.remainingSeconds)}`,
+          highlight: true,
+        };
+      case 'pomodoro-rest':
+        return {
+          text: `休息 · ${formatCountdown(status.remainingSeconds)}`,
+          highlight: true,
+        };
+      case 'pomodoro-countin':
+        return {
+          text: `預備拍 · ${status.segmentLabel ?? ''}`,
+          highlight: true,
+        };
       default:
         break;
     }
@@ -100,6 +115,20 @@ function getTrainerSummary(
     const unitLabel = trainer.tempo.practiceUnit === 'min' ? '分' : '秒';
     return {
       text: `+${trainer.tempo.bpmStep} · ${trainer.tempo.practiceDuration}${unitLabel}`,
+      highlight: true,
+    };
+  }
+
+  if (trainer.mode === 'pomodoro') {
+    const unitLabel = trainer.pomodoro.practiceUnit === 'min' ? '分' : '秒';
+    const count = trainer.pomodoro.labels.length;
+    const loopSuffix = trainer.pomodoro.infinite
+      ? '∞'
+      : trainer.pomodoro.rounds > 1
+        ? `×${trainer.pomodoro.rounds}`
+        : '';
+    return {
+      text: `番茄 · ${count}段${loopSuffix} · ${trainer.pomodoro.practiceDuration}${unitLabel}`,
       highlight: true,
     };
   }
